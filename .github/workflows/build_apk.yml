@@ -54,7 +54,10 @@ jobs:
           import os, re, buildozer.targets.android as a
           sdk = os.environ.get("ANDROID_SDK_ROOT") or os.environ["ANDROID_HOME"]
           s = open("buildozer.spec").read()
-          s = s.replace("[app]", f"[app]\nandroid.skip_update = True\nandroid.sdk_path = {sdk}\nandroid.ndk_path = {sdk}/ndk/25.1.8937393", 1)
+          extra = f"[app]\nandroid.skip_update = True\nandroid.sdk_path = {sdk}\nandroid.ndk_path = {sdk}/ndk/25.1.8937393\n"
+          if "p4a.branch" not in s:
+              extra += "p4a.branch = release-2024.01.21\n"
+          s = s.replace("[app]", extra.rstrip(), 1)
           open("buildozer.spec", "w").write(s)
 
           p = a.__file__
