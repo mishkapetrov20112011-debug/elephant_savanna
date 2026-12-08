@@ -18,11 +18,25 @@ jobs:
         with:
           python-version: '3.10'
 
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK packages (build-tools 34.0.0 & NDK 25b)
+        run: |
+          yes | sdkmanager --licenses || true
+          sdkmanager "platform-tools" "platforms;android-33" "build-tools;34.0.0" "ndk;25.1.8937393"
+
       - name: Install system dependencies
         run: |
           sudo apt-get update
           sudo apt-get install -y \
-            git zip unzip openjdk-17-jdk python3-pip \
+            git zip unzip python3-pip \
             autoconf libtool pkg-config zlib1g-dev \
             libncurses5-dev libncursesw5-dev libtinfo5 \
             cmake libffi-dev libssl-dev automake ccache
@@ -30,11 +44,21 @@ jobs:
       - name: Install Buildozer and Cython
         run: |
           pip install --upgrade pip
-          pip install buildozer cython==0.29.36
+          pip install git+https://github.com/kivy/buildozer.git cython==0.29.36
+
+      - name: Point buildozer.spec to preinstalled SDK/NDK
+        run: |
+          python3 -c '
+          import os
+          sdk = os.environ.get("ANDROID_SDK_ROOT") or os.environ["ANDROID_HOME"]
+          s = open("buildozer.spec").read()
+          s = s.replace("[app]", f"[app]\nandroid.skip_update = True\nandroid.sdk_path = {sdk}\nandroid.ndk_path = {sdk}/ndk/25.1.8937393", 1)
+          open("buildozer.spec", "w").write(s)
+          '
 
       - name: Build APK with Buildozer
         run: |
-          yes | buildozer android debug
+          yes | buildozer -v android debug
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
