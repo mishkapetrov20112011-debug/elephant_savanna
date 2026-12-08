@@ -43,14 +43,29 @@ jobs:
           pip install --upgrade pip
           pip install git+https://github.com/kivy/buildozer.git cython==0.29.36
 
-      - name: Point buildozer.spec to preinstalled SDK/NDK
+      - name: Configure Buildozer SDK/NDK and skip RC build-tools
         run: |
+          SDK_DIR="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
+          REAL_SDKM=$(which sdkmanager)
+          sudo mkdir -p "$SDK_DIR/tools/bin"
+          printf '#!/usr/bin/env bash\nexec "%s" "$@"\n' "$REAL_SDKM" | sudo tee "$SDK_DIR/tools/bin/sdkmanager" > /dev/null
+          sudo chmod +x "$SDK_DIR/tools/bin/sdkmanager"
           python3 -c '
-          import os
+          import os, re, buildozer.targets.android as a
           sdk = os.environ.get("ANDROID_SDK_ROOT") or os.environ["ANDROID_HOME"]
           s = open("buildozer.spec").read()
           s = s.replace("[app]", f"[app]\nandroid.skip_update = True\nandroid.sdk_path = {sdk}\nandroid.ndk_path = {sdk}/ndk/25.1.8937393", 1)
           open("buildozer.spec", "w").write(s)
+
+          p = a.__file__
+          bs = open(p).read()
+          bs = re.sub(
+              r"^([ \t]*)build_tools_versions\.append\(parse\(version\)\)",
+              r"\1if not parse(version).is_prerelease:\n\1    build_tools_versions.append(parse(version))",
+              bs,
+              flags=re.MULTILINE,
+          )
+          open(p, "w").write(bs)
           '
 
       - name: Build APK with Buildozer
@@ -62,3 +77,4 @@ jobs:
         with:
           name: elephant-savanna-apk
           path: bin/*.apk
+          
