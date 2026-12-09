@@ -9,12 +9,14 @@ source.include_exts = py,png,jpg,kv,atlas,ttf
 
 version = 1.0
 
+icon.filename = %(source.dir)s/icon.png
+
 requirements = python3,kivy
 
 orientation = landscape
 fullscreen = 1
 
-android.permissions =
+android.permissions = INTERNET,ACCESS_NETWORK_STATE,ACCESS_WIFI_STATE
 android.api = 33
 android.minapi = 21
 android.ndk = 25b

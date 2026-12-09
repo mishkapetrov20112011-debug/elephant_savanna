@@ -1,6 +1,9 @@
+import json
 import math
 import os
 import random
+import socket
+import threading
 import time
 
 IS_ANDROID = "ANDROID_ARGUMENT" in os.environ
@@ -147,49 +150,115 @@ LEVEL_BOSSES = {
     ],
 }
 
-# === СОСТОЯНИЕ ИГРЫ ===
+# === СОСТОЯНИЕ ИГРЫ И СЕТИ ===
 win_w, win_h = 1024, 640
 
 cur_level = "savanna"
+screen_mode = "start_menu"  # start_menu, level_select, lan_menu, lan_host_lobby, lan_join, lan_client_lobby, playing
 menu_open = True
-cur_w = 0
 score = 0
-coins = 0
-hp = 100
-max_hp = 100
-invuln_timer = 0
 game_over = False
 paused = False
 shop_open = False
 
-reloading = False
-reload_progress = 0.0
-
-jump_y = 0.0
-jump_vy = 0.0
-jump_power = 15.5
-jumps_left = 2
-armor_lvl = 0
-
-ability_active = 0.0
-ability_cd_left = 0.0
-shield_timer = 0.0
 shield_spawn_cd = 240
-
-ele_upg = {
-    "hp": {"lvl": 0, "max": 4, "cost": 5},
-    "jump": {"lvl": 0, "max": 3, "cost": 6},
-    "armor": {"lvl": 0, "max": 3, "cost": 10},
-}
-
-aim_angle = -0.35
 mouse_x, mouse_y = 500.0, 260.0
-recoil = 0.0
-flash_timer = 0
-gun_x, gun_y = 200.0, 200.0
 current_sc = 1.0
 t = 0.0
 last_tick = time.monotonic()
+
+PLAYER_COLORS = ["#C0392B", "#2A9D8F", "#3A86FF", "#F77F00"]
+TCP_PORT = 5055
+UDP_PORT = 5056
+
+net_mode = "solo"  # solo, host, client
+local_pid = 0
+next_pid = 1
+net_lock = threading.Lock()
+host_ip_str = "127.0.0.1"
+host_port_actual = TCP_PORT
+host_srv_sock = None
+host_clients = {}  # pid -> {"sock": sock, "lock": lock}
+client_sock = None
+client_send_lock = threading.Lock()
+net_running = False
+disco_running = False
+disco_sock = None
+lan_rooms = {}  # ip -> {"ip": ip, "port": port, "level": lvl, "count": n, "started": bool, "seen": ts}
+ip_input = ""
+lan_status = ""
+pending_net_state = None
+last_net_send = 0.0
+last_aim_send = 0.0
+net_state_seq = 0
+
+
+def make_player(pid=0, is_host=True):
+    lvl = LEVELS[cur_level]
+    return {
+        "id": pid,
+        "name": "Вы" if pid == 0 else f"Друг {pid}",
+        "is_host": is_host,
+        "scarf": PLAYER_COLORS[pid % len(PLAYER_COLORS)],
+        "cur_w": 0,
+        "coins": 0,
+        "hp": lvl["base_hp"],
+        "max_hp": lvl["base_hp"],
+        "invuln": 0,
+        "reloading": False,
+        "reload_prog": 0.0,
+        "jump_y": 0.0,
+        "jump_vy": 0.0,
+        "jump_power": 15.5,
+        "jumps_left": lvl["max_jumps"],
+        "armor_lvl": 0,
+        "ability_active": 0.0,
+        "ability_cd": 0.0,
+        "shield_timer": 0.0,
+        "aim_angle": -0.35,
+        "recoil": 0.0,
+        "flash_timer": 0,
+        "gun_x": 200.0,
+        "gun_y": 200.0,
+        "down_timer": 0.0,
+        "weapons": [
+            {"unlocked": (i == 0), "ammo": w["max_ammo"], "cd_left": 0.0}
+            for i, w in enumerate(WEAPONS)
+        ],
+        "ele_upg": {
+            "hp": {"lvl": 0, "max": 4, "cost": 5},
+            "jump": {"lvl": 0, "max": 3, "cost": 6},
+            "armor": {"lvl": 0, "max": 3, "cost": 10},
+        },
+    }
+
+
+players = [make_player(0, True)]
+
+
+def get_local_player():
+    for p in players:
+        if p["id"] == local_pid:
+            return p
+    return players[0] if players else make_player(0, True)
+
+
+def get_elephant_slot(idx, total, W, H, sc):
+    cx = W / 2.0
+    ground_y = H / 2.0 + 80.0 * sc
+    if total <= 1:
+        ex = min(cx - 12 * sc, W * 0.28) if W > H else cx - 12 * sc
+        return ex, ground_y
+    base_x = W * 0.22 if W > H else cx - 24 * sc
+    offsets = [
+        (-24 * sc, -10 * sc),
+        (36 * sc, 10 * sc),
+        (-60 * sc, 14 * sc),
+        (68 * sc, -14 * sc),
+    ]
+    ox, oy = offsets[idx % len(offsets)]
+    return base_x + ox, ground_y + oy
+
 
 # Кнопки HUD и меню
 pause_btn_box = (0, 0, 0, 0)
@@ -205,6 +274,7 @@ pause_menu_btn_box = (0, 0, 0, 0)
 shop_close_box = (0, 0, 0, 0)
 shop_boxes = {}
 menu_boxes = {}
+ui_boxes = {}
 
 # Фон
 clouds = [
@@ -309,8 +379,679 @@ def C(col):
     return res
 
 
-def is_protected():
-    return invuln_timer > 0 or shield_timer > 0.0 or ability_active > 0.0
+def get_local_ip():
+    try:
+        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        s.settimeout(0.2)
+        s.connect(("10.255.255.255", 1))
+        ip = s.getsockname()[0]
+        s.close()
+        if ip and not ip.startswith("127."):
+            return ip
+    except Exception:
+        pass
+    try:
+        for info in socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET):
+            ip = info[4][0]
+            if ip and not ip.startswith("127."):
+                return ip
+    except Exception:
+        pass
+    return "127.0.0.1"
+
+
+def _send_json_line(sock, lock, obj):
+    if sock is None:
+        return False
+    try:
+        data = (json.dumps(obj, separators=(",", ":"), ensure_ascii=False) + "\n").encode("utf-8")
+        with lock:
+            sock.sendall(data)
+        return True
+    except Exception:
+        return False
+
+
+def lan_stop_discovery():
+    global disco_running, disco_sock
+    disco_running = False
+    if disco_sock is not None:
+        try:
+            disco_sock.close()
+        except Exception:
+            pass
+        disco_sock = None
+
+
+def lan_stop():
+    global net_running, disco_running, host_srv_sock, client_sock, net_mode
+    global local_pid, players, pending_net_state, lan_status
+    net_running = False
+    lan_stop_discovery()
+    if host_srv_sock is not None:
+        try:
+            host_srv_sock.close()
+        except Exception:
+            pass
+        host_srv_sock = None
+    with net_lock:
+        for info in list(host_clients.values()):
+            try:
+                info["sock"].close()
+            except Exception:
+                pass
+        host_clients.clear()
+        if client_sock is not None:
+            try:
+                client_sock.close()
+            except Exception:
+                pass
+            client_sock = None
+        pending_net_state = None
+    net_mode = "solo"
+    local_pid = 0
+    players = [make_player(0, True)]
+    lan_status = ""
+
+
+def _host_send_all(obj):
+    dead = []
+    with net_lock:
+        items = list(host_clients.items())
+    for pid, info in items:
+        if not _send_json_line(info["sock"], info["lock"], obj):
+            dead.append(pid)
+    if dead:
+        with net_lock:
+            for pid in dead:
+                info = host_clients.pop(pid, None)
+                if info:
+                    try:
+                        info["sock"].close()
+                    except Exception:
+                        pass
+                players[:] = [pl for pl in players if pl["id"] != pid]
+
+
+def lan_broadcast_lobby():
+    if net_mode != "host":
+        return
+    with net_lock:
+        plist = [{"id": p["id"], "name": p["name"], "is_host": p["is_host"]} for p in players]
+    _host_send_all({
+        "type": "lobby",
+        "level": cur_level,
+        "started": (screen_mode == "playing"),
+        "players": plist,
+    })
+
+
+def _host_client_reader(pid, sock):
+    buf = ""
+    try:
+        while net_running and net_mode == "host":
+            chunk = sock.recv(4096)
+            if not chunk:
+                break
+            buf += chunk.decode("utf-8", errors="ignore")
+            while "\n" in buf:
+                line, buf = buf.split("\n", 1)
+                line = line.strip()
+                if not line:
+                    continue
+                try:
+                    msg = json.loads(line)
+                except Exception:
+                    continue
+                _handle_client_msg_on_host(pid, msg)
+    except Exception:
+        pass
+    with net_lock:
+        info = host_clients.pop(pid, None)
+        if info:
+            try:
+                info["sock"].close()
+            except Exception:
+                pass
+        players[:] = [pl for pl in players if pl["id"] != pid]
+    lan_broadcast_lobby()
+
+
+def _handle_client_msg_on_host(pid, msg):
+    mtype = msg.get("type")
+    if screen_mode != "playing":
+        return
+    with net_lock:
+        target = None
+        for pl in players:
+            if pl["id"] == pid:
+                target = pl
+                break
+        if target is None:
+            return
+        if mtype == "aim":
+            ang = msg.get("ang")
+            if isinstance(ang, (int, float)):
+                target["aim_angle"] = float(ang)
+        elif mtype == "jump":
+            do_jump_p(target)
+        elif mtype == "ability":
+            use_ability_p(target)
+        elif mtype == "reload":
+            start_reload_p(target)
+        elif mtype == "cycle":
+            cycle_weapon_p(target)
+        elif mtype == "select_w":
+            idx = msg.get("idx")
+            if isinstance(idx, int):
+                select_weapon_p(target, idx)
+        elif mtype == "shoot":
+            ang = msg.get("ang")
+            if isinstance(ang, (int, float)):
+                target["aim_angle"] = float(ang)
+                shoot_angle_p(target, float(ang))
+        elif mtype == "buy":
+            key = msg.get("key")
+            if isinstance(key, str):
+                handle_shop_click_p(target, key)
+
+
+def lan_start_host():
+    global net_mode, local_pid, next_pid, players, net_running, host_srv_sock
+    global host_ip_str, host_port_actual, lan_status, screen_mode, menu_open
+    lan_stop()
+    net_mode = "host"
+    local_pid = 0
+    next_pid = 1
+    players = [make_player(0, True)]
+    host_ip_str = get_local_ip()
+
+    srv = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    srv.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    bound_port = TCP_PORT
+    for p in range(TCP_PORT, TCP_PORT + 6):
+        try:
+            srv.bind(("0.0.0.0", p))
+            bound_port = p
+            break
+        except Exception:
+            continue
+    else:
+        lan_status = "Не удалось открыть порт"
+        try:
+            srv.close()
+        except Exception:
+            pass
+        net_mode = "solo"
+        return
+
+    srv.listen(4)
+    srv.settimeout(0.5)
+    host_srv_sock = srv
+    host_port_actual = bound_port
+    net_running = True
+    lan_status = "Комната создана! Ждём друзей..."
+    screen_mode = "lan_host_lobby"
+    menu_open = True
+
+    def accept_loop():
+        global next_pid
+        while net_running and net_mode == "host":
+            try:
+                csock, _addr = srv.accept()
+            except socket.timeout:
+                continue
+            except Exception:
+                break
+            try:
+                csock.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+            except Exception:
+                pass
+            clock_lock = threading.Lock()
+            with net_lock:
+                if len(players) >= 4:
+                    _send_json_line(csock, clock_lock, {"type": "full"})
+                    try:
+                        csock.close()
+                    except Exception:
+                        pass
+                    continue
+                pid = next_pid
+                next_pid += 1
+                new_p = make_player(pid, False)
+                players.append(new_p)
+                host_clients[pid] = {"sock": csock, "lock": clock_lock}
+                plist = [{"id": pl["id"], "name": pl["name"], "is_host": pl["is_host"]} for pl in players]
+            _send_json_line(csock, clock_lock, {
+                "type": "welcome",
+                "pid": pid,
+                "level": cur_level,
+                "started": (screen_mode == "playing"),
+                "players": plist,
+            })
+            lan_broadcast_lobby()
+            threading.Thread(target=_host_client_reader, args=(pid, csock), daemon=True).start()
+
+    def beacon_loop():
+        usock = None
+        try:
+            usock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+            usock.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
+        except Exception:
+            return
+        while net_running and net_mode == "host":
+            try:
+                with net_lock:
+                    cnt = len(players)
+                pkt = json.dumps({
+                    "app": "ele2d",
+                    "port": host_port_actual,
+                    "level": cur_level,
+                    "count": cnt,
+                    "started": (screen_mode == "playing"),
+                }, separators=(",", ":")).encode("utf-8")
+                targets = ["255.255.255.255"]
+                parts = host_ip_str.split(".")
+                if len(parts) == 4:
+                    targets.append(".".join(parts[:3] + ["255"]))
+                for tgt in targets:
+                    try:
+                        usock.sendto(pkt, (tgt, UDP_PORT))
+                    except Exception:
+                        pass
+            except Exception:
+                pass
+            time.sleep(0.6)
+        try:
+            usock.close()
+        except Exception:
+            pass
+
+    threading.Thread(target=accept_loop, daemon=True).start()
+    threading.Thread(target=beacon_loop, daemon=True).start()
+
+
+def lan_start_discovery():
+    global disco_running, disco_sock, lan_rooms
+    lan_stop_discovery()
+    lan_rooms = {}
+    try:
+        ds = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        ds.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        try:
+            ds.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
+        except Exception:
+            pass
+        ds.bind(("0.0.0.0", UDP_PORT))
+        ds.settimeout(0.4)
+        disco_sock = ds
+    except Exception:
+        disco_sock = None
+        return
+    disco_running = True
+
+    def listen_loop():
+        while disco_running:
+            try:
+                data, addr = ds.recvfrom(1024)
+            except socket.timeout:
+                now_t = time.monotonic()
+                with net_lock:
+                    for k in list(lan_rooms.keys()):
+                        if now_t - lan_rooms[k]["seen"] > 3.2:
+                            lan_rooms.pop(k, None)
+                continue
+            except Exception:
+                break
+            try:
+                info = json.loads(data.decode("utf-8", errors="ignore"))
+                if info.get("app") == "ele2d":
+                    rip = addr[0]
+                    with net_lock:
+                        lan_rooms[rip] = {
+                            "ip": rip,
+                            "port": int(info.get("port", TCP_PORT)),
+                            "level": info.get("level", "savanna"),
+                            "count": int(info.get("count", 1)),
+                            "started": bool(info.get("started", False)),
+                            "seen": time.monotonic(),
+                        }
+            except Exception:
+                pass
+
+    threading.Thread(target=listen_loop, daemon=True).start()
+
+
+def lan_send_client(obj):
+    if net_mode == "client" and client_sock is not None:
+        _send_json_line(client_sock, client_send_lock, obj)
+
+
+def lan_connect(ip, port=TCP_PORT):
+    global lan_status
+    ip = (ip or "").strip()
+    if not ip:
+        lan_status = "Введите IP-адрес друга!"
+        return
+    lan_status = f"Подключение к {ip}..."
+
+    def worker():
+        global net_mode, net_running, client_sock, local_pid, cur_level
+        global players, screen_mode, menu_open, lan_status, pending_net_state
+        try:
+            cs = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+            cs.settimeout(3.5)
+            cs.connect((ip, int(port)))
+            cs.settimeout(None)
+            try:
+                cs.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+            except Exception:
+                pass
+        except Exception:
+            lan_status = f"Не удалось подключиться к {ip}"
+            return
+
+        lan_stop_discovery()
+        with net_lock:
+            client_sock = cs
+            net_mode = "client"
+            net_running = True
+            pending_net_state = None
+
+        buf = ""
+        try:
+            while net_running and net_mode == "client":
+                chunk = cs.recv(8192)
+                if not chunk:
+                    break
+                buf += chunk.decode("utf-8", errors="ignore")
+                while "\n" in buf:
+                    line, buf = buf.split("\n", 1)
+                    line = line.strip()
+                    if not line:
+                        continue
+                    try:
+                        msg = json.loads(line)
+                    except Exception:
+                        continue
+                    mtype = msg.get("type")
+                    if mtype == "full":
+                        lan_status = "Комната заполнена (макс. 4)"
+                        break
+                    elif mtype == "welcome":
+                        with net_lock:
+                            local_pid = int(msg.get("pid", 1))
+                            cur_level = msg.get("level", "savanna")
+                            players = [
+                                make_player(pl["id"], pl.get("is_host", False))
+                                for pl in msg.get("players", [])
+                            ]
+                            for pl in players:
+                                pl["name"] = "Вы" if pl["id"] == local_pid else ("Хост" if pl["id"] == 0 else f"Друг {pl['id']}")
+                        lan_status = "Подключено к комнате!"
+                        if msg.get("started"):
+                            menu_open = False
+                            screen_mode = "playing"
+                        else:
+                            menu_open = True
+                            screen_mode = "lan_client_lobby"
+                    elif mtype == "lobby":
+                        with net_lock:
+                            cur_level = msg.get("level", cur_level)
+                            players = [
+                                make_player(pl["id"], pl.get("is_host", False))
+                                for pl in msg.get("players", [])
+                            ]
+                            for pl in players:
+                                pl["name"] = "Вы" if pl["id"] == local_pid else ("Хост" if pl["id"] == 0 else f"Друг {pl['id']}")
+                        if msg.get("started"):
+                            menu_open = False
+                            screen_mode = "playing"
+                    elif mtype == "start":
+                        cur_level = msg.get("level", cur_level)
+                        reset_game(keep_players=True)
+                        menu_open = False
+                        screen_mode = "playing"
+                    elif mtype == "state":
+                        with net_lock:
+                            pending_net_state = msg
+        except Exception:
+            pass
+
+        was_client = (net_mode == "client")
+        if was_client:
+            lan_stop()
+            lan_status = "Связь с хостом потеряна"
+            menu_open = True
+            screen_mode = "lan_join"
+            lan_start_discovery()
+
+    threading.Thread(target=worker, daemon=True).start()
+
+
+def lan_broadcast_state(W, H, sc):
+    global last_net_send
+    if net_mode != "host":
+        return
+    now = time.monotonic()
+    if now - last_net_send < 0.032:
+        return
+    last_net_send = now
+    W = max(1.0, float(W))
+    H = max(1.0, float(H))
+    sc = max(0.1, float(sc))
+    with net_lock:
+        pkt = {
+            "type": "state",
+            "t": round(t, 3),
+            "lvl": cur_level,
+            "sc": score,
+            "ksb": kills_since_boss,
+            "bi": boss_index,
+            "bb": boss_banner if boss_banner_timer > 0 else "",
+            "bbt": boss_banner_timer,
+            "go": game_over,
+            "pl": [
+                {
+                    "id": p["id"],
+                    "ih": int(p["is_host"]),
+                    "cw": p["cur_w"],
+                    "c": p["coins"],
+                    "hp": p["hp"],
+                    "mhp": p["max_hp"],
+                    "inv": p["invuln"],
+                    "rl": int(p["reloading"]),
+                    "rp": round(p["reload_prog"], 2),
+                    "jy": round(p["jump_y"], 1),
+                    "jl": p["jumps_left"],
+                    "ar": p["armor_lvl"],
+                    "aa": round(p["ability_active"], 2),
+                    "ac": round(p["ability_cd"], 2),
+                    "sh": round(p["shield_timer"], 2),
+                    "aim": round(p["aim_angle"], 3),
+                    "rec": round(p["recoil"], 1),
+                    "fl": p["flash_timer"],
+                    "dt": round(p["down_timer"], 1),
+                    "wp": [[int(w["unlocked"]), w["ammo"], round(w["cd_left"], 2)] for w in p["weapons"]],
+                    "up": [
+                        p["ele_upg"]["hp"]["lvl"], p["ele_upg"]["hp"]["cost"],
+                        p["ele_upg"]["jump"]["lvl"], p["ele_upg"]["jump"]["cost"],
+                        p["ele_upg"]["armor"]["lvl"], p["ele_upg"]["armor"]["cost"],
+                    ],
+                }
+                for p in players
+            ],
+            "br": [
+                [round(b["x"], 4), round(b["y"], 4), round(b["v"], 4), round(b["p"], 2), round(b["s"], 2), int(b["gold"]), b["color"]]
+                for b in birds
+            ],
+            "ob": [
+                [round(o["x"], 4), o["kind"], int(o["hit"]), int(o["broken"])]
+                for o in obstacles
+            ],
+            "st": [
+                [round(s["x"], 4), round(s["y"], 4), round(s["p"], 2)]
+                for s in shield_targets
+            ],
+            "bs": None if boss is None else {
+                "k": boss["kind"], "m": boss["mode"], "nm": boss["name"], "fx": boss["fx_col"],
+                "x": round(boss["x"], 4), "y": round(boss["y"], 4),
+                "hp": boss["hp"], "mhp": boss["max_hp"], "tr": boss["tier"],
+                "ph": round(boss["phase"], 2), "hf": boss["hit_flash"],
+                "st": boss["state"], "stt": boss["state_timer"],
+            },
+            "pr": [
+                [round(pr["x"] / W, 4), round(pr["y"] / H, 4), round(pr["vx"] / W, 5), round(pr["vy"] / H, 5), pr["kind"]]
+                for pr in projectiles
+            ],
+            "bp": [
+                [round(bp["x"] / W, 4), round(bp["y"] / H, 4), round(bp["vx"] / W, 5), round(bp["vy"] / H, 5), bp["kind"]]
+                for bp in boss_projectiles
+            ],
+            "ft": [
+                [round(ft["x"] / W, 4), round(ft["y"] / H, 4), ft["text"], ft["color"]]
+                for ft in floating_texts[-12:]
+            ],
+            "du": [
+                [round(d["x"] / W, 4), round(d["y"] / H, 4), round(d["r"] / sc, 2)]
+                for d in dust_particles[-18:]
+            ],
+            "fe": [
+                [round(f["x"] / W, 4), round(f["y"] / H, 4), f["color"]]
+                for f in feathers[-24:]
+            ],
+        }
+    _host_send_all(pkt)
+
+
+def apply_net_state(W, H, sc):
+    global pending_net_state, t, cur_level, score, kills_since_boss, boss_index
+    global boss_banner, boss_banner_timer, game_over, boss
+    with net_lock:
+        pkt = pending_net_state
+        pending_net_state = None
+    if pkt is None:
+        return
+    t = float(pkt.get("t", t))
+    cur_level = pkt.get("lvl", cur_level)
+    score = int(pkt.get("sc", score))
+    kills_since_boss = int(pkt.get("ksb", 0))
+    boss_index = int(pkt.get("bi", 0))
+    boss_banner = pkt.get("bb", "")
+    boss_banner_timer = int(pkt.get("bbt", 0))
+    game_over = bool(pkt.get("go", False))
+
+    new_players = []
+    for sp in pkt.get("pl", []):
+        pid = int(sp["id"])
+        pl = make_player(pid, bool(sp.get("ih", 0)))
+        pl["name"] = "Вы" if pid == local_pid else ("Хост" if pid == 0 else f"Друг {pid}")
+        pl["cur_w"] = int(sp["cw"])
+        pl["coins"] = int(sp["c"])
+        pl["hp"] = int(sp["hp"])
+        pl["max_hp"] = int(sp["mhp"])
+        pl["invuln"] = int(sp["inv"])
+        pl["reloading"] = bool(sp["rl"])
+        pl["reload_prog"] = float(sp["rp"])
+        pl["jump_y"] = float(sp["jy"])
+        pl["jumps_left"] = int(sp["jl"])
+        pl["armor_lvl"] = int(sp["ar"])
+        pl["ability_active"] = float(sp["aa"])
+        pl["ability_cd"] = float(sp["ac"])
+        pl["shield_timer"] = float(sp["sh"])
+        pl["aim_angle"] = float(sp["aim"])
+        pl["recoil"] = float(sp["rec"])
+        pl["flash_timer"] = int(sp["fl"])
+        pl["down_timer"] = float(sp.get("dt", 0.0))
+        wps = sp.get("wp", [])
+        for i in range(min(len(pl["weapons"]), len(wps))):
+            pl["weapons"][i]["unlocked"] = bool(wps[i][0])
+            pl["weapons"][i]["ammo"] = int(wps[i][1])
+            pl["weapons"][i]["cd_left"] = float(wps[i][2])
+        up = sp.get("up", [])
+        if len(up) == 6:
+            pl["ele_upg"]["hp"]["lvl"], pl["ele_upg"]["hp"]["cost"] = int(up[0]), int(up[1])
+            pl["ele_upg"]["jump"]["lvl"], pl["ele_upg"]["jump"]["cost"] = int(up[2]), int(up[3])
+            pl["ele_upg"]["armor"]["lvl"], pl["ele_upg"]["armor"]["cost"] = int(up[4]), int(up[5])
+        new_players.append(pl)
+    if new_players:
+        players[:] = new_players
+
+    birds[:] = [
+        {"x": b[0], "y": b[1], "v": b[2], "p": b[3], "s": b[4], "gold": bool(b[5]), "color": b[6]}
+        for b in pkt.get("br", [])
+    ]
+    obstacles[:] = [
+        {"x": o[0], "kind": o[1], "hit": bool(o[2]), "broken": bool(o[3])}
+        for o in pkt.get("ob", [])
+    ]
+    shield_targets[:] = [
+        {"x": s[0], "y": s[1], "p": s[2]}
+        for s in pkt.get("st", [])
+    ]
+    bs = pkt.get("bs")
+    if bs is None:
+        boss = None
+    else:
+        boss = {
+            "kind": bs["k"], "mode": bs["m"], "name": bs["nm"], "fx_col": bs["fx"],
+            "x": bs["x"], "y": bs["y"], "hp": bs["hp"], "max_hp": bs["mhp"],
+            "tier": bs["tr"], "phase": bs["ph"], "hit_flash": bs["hf"],
+            "state": bs["st"], "state_timer": bs["stt"],
+        }
+    projectiles[:] = [
+        {"x": p[0] * W, "y": p[1] * H, "vx": p[2] * W, "vy": p[3] * H, "kind": p[4]}
+        for p in pkt.get("pr", [])
+    ]
+    boss_projectiles[:] = [
+        {"x": p[0] * W, "y": p[1] * H, "vx": p[2] * W, "vy": p[3] * H, "kind": p[4]}
+        for p in pkt.get("bp", [])
+    ]
+    floating_texts[:] = [
+        {"x": ft[0] * W, "y": ft[1] * H, "text": ft[2], "color": ft[3], "life": 10}
+        for ft in pkt.get("ft", [])
+    ]
+    dust_particles[:] = [
+        {"x": d[0] * W, "y": d[1] * H, "r": d[2] * sc, "life": 10}
+        for d in pkt.get("du", [])
+    ]
+    feathers[:] = [
+        {"x": f[0] * W, "y": f[1] * H, "color": f[2], "life": 10}
+        for f in pkt.get("fe", [])
+    ]
+
+
+def is_protected_p(p):
+    return p["invuln"] > 0 or p["shield_timer"] > 0.0 or p["ability_active"] > 0.0
+
+
+def _reset_player_stats(p):
+    lvl = LEVELS[cur_level]
+    p["cur_w"] = 0
+    p["coins"] = 0
+    p["max_hp"] = lvl["base_hp"]
+    p["hp"] = lvl["base_hp"]
+    p["invuln"] = 0
+    p["reloading"] = False
+    p["reload_prog"] = 0.0
+    p["jump_y"] = 0.0
+    p["jump_vy"] = 0.0
+    p["jump_power"] = 15.5
+    p["jumps_left"] = lvl["max_jumps"]
+    p["armor_lvl"] = 0
+    p["ability_active"] = 0.0
+    p["ability_cd"] = 0.0
+    p["shield_timer"] = 0.0
+    p["recoil"] = 0.0
+    p["flash_timer"] = 0
+    p["down_timer"] = 0.0
+    for i, w in enumerate(WEAPONS):
+        p["weapons"][i]["unlocked"] = (i == 0)
+        p["weapons"][i]["ammo"] = w["max_ammo"]
+        p["weapons"][i]["cd_left"] = 0.0
+    for k, base_cost in [("hp", 5), ("jump", 6), ("armor", 10)]:
+        p["ele_upg"][k]["lvl"] = 0
+        p["ele_upg"][k]["cost"] = base_cost
 
 
 def spawn_boss():
@@ -347,39 +1088,17 @@ def spawn_boss():
     boss_banner_timer = 75
 
 
-def reset_game():
-    global cur_w, score, coins, hp, max_hp, invuln_timer, game_over, paused, shop_open
-    global reloading, reload_progress, jump_y, jump_vy, jump_power, jumps_left, armor_lvl, obstacle_cd
-    global recoil, flash_timer, t
-    global kills_since_boss, boss_index, boss, boss_banner, boss_banner_timer
-    global ability_active, ability_cd_left, shield_timer, shield_spawn_cd
+def reset_game(keep_players=False):
+    global score, game_over, paused, shop_open, obstacle_cd, t
+    global kills_since_boss, boss_index, boss, boss_banner, boss_banner_timer, shield_spawn_cd
 
     lvl = LEVELS[cur_level]
-    cur_w = 0
     score = 0
-    coins = 0
-    max_hp = lvl["base_hp"]
-    hp = lvl["base_hp"]
-    invuln_timer = 0
     game_over = False
     paused = False
     shop_open = False
-    reloading = False
-    reload_progress = 0.0
-
-    jump_y = 0.0
-    jump_vy = 0.0
-    jump_power = 15.5
-    jumps_left = lvl["max_jumps"]
-    armor_lvl = 0
     obstacle_cd = 60
-    recoil = 0.0
-    flash_timer = 0
     t = 0.0
-
-    ability_active = 0.0
-    ability_cd_left = 0.0
-    shield_timer = 0.0
     shield_spawn_cd = 240
 
     kills_since_boss = 0
@@ -388,14 +1107,10 @@ def reset_game():
     boss_banner = ""
     boss_banner_timer = 0
 
-    for i, w in enumerate(WEAPONS):
-        w["unlocked"] = (i == 0)
-        w["ammo"] = w["max_ammo"]
-        w["cd_left"] = 0.0
-
-    for k, base_cost in [("hp", 5), ("jump", 6), ("armor", 10)]:
-        ele_upg[k]["lvl"] = 0
-        ele_upg[k]["cost"] = base_cost
+    if not keep_players:
+        players[:] = [make_player(0, True)]
+    for p in players:
+        _reset_player_stats(p)
 
     birds[:] = [make_bird(random.uniform(0.2, 1.1)) for _ in range(5)]
     obstacles[:] = [make_obstacle(1.3)]
@@ -410,51 +1125,82 @@ def reset_game():
 
 
 def select_level(level_id):
-    global cur_level, menu_open
+    global cur_level, menu_open, screen_mode
     if level_id in LEVELS:
         cur_level = level_id
         menu_open = False
-        reset_game()
+        screen_mode = "playing"
+        reset_game(keep_players=(net_mode != "solo"))
+
+
+def lan_start_coop_game():
+    global menu_open, screen_mode
+    if net_mode != "host":
+        return
+    reset_game(keep_players=True)
+    menu_open = False
+    screen_mode = "playing"
+    _host_send_all({"type": "start", "level": cur_level})
 
 
 def in_box(x, y, box):
     return box[0] <= x <= box[2] and box[1] <= y <= box[3]
 
 
+def start_reload_p(p):
+    w_def = WEAPONS[p["cur_w"]]
+    wp = p["weapons"][p["cur_w"]]
+    if not p["reloading"] and wp["ammo"] < w_def["max_ammo"]:
+        p["reloading"] = True
+        p["reload_prog"] = 0.0
+
+
 def start_reload():
-    global reloading, reload_progress
-    w = WEAPONS[cur_w]
-    if not reloading and w["ammo"] < w["max_ammo"]:
-        reloading = True
-        reload_progress = 0.0
+    if net_mode == "client":
+        lan_send_client({"type": "reload"})
+    else:
+        start_reload_p(get_local_player())
+
+
+def cycle_weapon_p(p):
+    unlocked = [i for i, w in enumerate(p["weapons"]) if w["unlocked"]]
+    if len(unlocked) <= 1:
+        return
+    idx = unlocked.index(p["cur_w"])
+    p["cur_w"] = unlocked[(idx + 1) % len(unlocked)]
+    p["reloading"] = False
+    p["reload_prog"] = 0.0
 
 
 def cycle_weapon():
-    global cur_w, reloading, reload_progress
-    unlocked = [i for i, w in enumerate(WEAPONS) if w["unlocked"]]
-    if len(unlocked) <= 1:
-        return
-    idx = unlocked.index(cur_w)
-    cur_w = unlocked[(idx + 1) % len(unlocked)]
-    reloading = False
-    reload_progress = 0.0
+    if net_mode == "client":
+        lan_send_client({"type": "cycle"})
+    else:
+        cycle_weapon_p(get_local_player())
+
+
+def select_weapon_p(p, index):
+    if 0 <= index < len(WEAPONS) and p["weapons"][index]["unlocked"] and p["cur_w"] != index:
+        p["cur_w"] = index
+        p["reloading"] = False
+        p["reload_prog"] = 0.0
 
 
 def select_weapon(index):
-    global cur_w, reloading, reload_progress
-    if 0 <= index < len(WEAPONS) and WEAPONS[index]["unlocked"] and cur_w != index:
-        cur_w = index
-        reloading = False
-        reload_progress = 0.0
+    if net_mode == "client":
+        lan_send_client({"type": "select_w", "idx": index})
+    else:
+        select_weapon_p(get_local_player(), index)
 
 
 def kill_boss_if_dead(bx, by):
-    global boss, score, coins
+    global boss, score
     if boss is None or boss["hp"] > 0:
         return
     reward = boss["reward"] * boss["tier"]
     score += reward
-    coins += reward
+    for p in players:
+        p["coins"] += reward
     floating_texts.append({"x": bx, "y": by - 20 * current_sc, "text": f"БОСС ПОВЕРЖЕН! +${reward}", "color": "#FFD700", "life": 35})
     for _ in range(20):
         ang = random.uniform(0, 6.28)
@@ -469,34 +1215,52 @@ def kill_boss_if_dead(bx, by):
     boss_projectiles.clear()
 
 
-def do_jump():
-    global jump_vy, jumps_left
-    if not menu_open and not paused and not shop_open and not game_over and jumps_left > 0:
-        is_air_jump = (jump_y > 0.0)
-        jump_vy = jump_power * (0.92 if is_air_jump else 1.0)
-        jumps_left -= 1
+def _player_slot_pos(p):
+    idx = 0
+    for i, pl in enumerate(players):
+        if pl is p:
+            idx = i
+            break
+    return get_elephant_slot(idx, len(players), win_w, win_h, current_sc)
+
+
+def do_jump_p(p):
+    if menu_open or game_over or p["hp"] <= 0:
+        return
+    if net_mode == "solo" and (paused or shop_open):
+        return
+    if p["jumps_left"] > 0:
+        is_air_jump = (p["jump_y"] > 0.0)
+        p["jump_vy"] = p["jump_power"] * (0.92 if is_air_jump else 1.0)
+        p["jumps_left"] -= 1
         if is_air_jump:
-            cx = win_w / 2
-            ele_x = min(cx - 12 * current_sc, win_w * 0.28) if win_w > win_h else cx - 12 * current_sc
-            ground_y = win_h / 2 + 80 * current_sc
+            ele_x, ground_y = _player_slot_pos(p)
             esc = current_sc * LEVELS[cur_level]["scale"]
-            mount_y = ground_y - 80 * esc - jump_y * current_sc
+            mount_y = ground_y - 80 * esc - p["jump_y"] * current_sc
             for ox in (-16, 0, 16):
                 dust_particles.append({"x": ele_x + ox * esc, "y": mount_y + 70 * esc, "r": 6 * current_sc, "life": 12})
 
 
-def use_ability():
-    global ability_active, ability_cd_left, boss
-    if menu_open or paused or shop_open or game_over or ability_cd_left > 0.0:
+def do_jump():
+    if net_mode == "client":
+        if not menu_open and not game_over:
+            lan_send_client({"type": "jump"})
+    else:
+        do_jump_p(get_local_player())
+
+
+def use_ability_p(p):
+    global boss
+    if menu_open or game_over or p["hp"] <= 0 or p["ability_cd"] > 0.0:
+        return
+    if net_mode == "solo" and (paused or shop_open):
         return
 
     lvl = LEVELS[cur_level]
-    ability_cd_left = lvl["ability_cd"]
-    ability_active = lvl["ability_dur"]
+    p["ability_cd"] = lvl["ability_cd"]
+    p["ability_active"] = lvl["ability_dur"]
 
-    cx = win_w / 2
-    ele_x = min(cx - 12 * current_sc, win_w * 0.28) if win_w > win_h else cx - 12 * current_sc
-    ground_y = win_h / 2 + 80 * current_sc
+    ele_x, ground_y = _player_slot_pos(p)
     horizon_y = win_h / 2 + 25 * current_sc
     esc = current_sc * lvl["scale"]
     mount_cy = ground_y - 80 * esc
@@ -516,7 +1280,7 @@ def use_ability():
             boss["hp"] -= 5
             boss["hit_flash"] = 6
             bx = boss["x"] * win_w
-            by = boss["y"] * horizon_y if boss["mode"] == "air" else ground_y - 34 * current_sc
+            by = boss["y"] * horizon_y if boss["mode"] == "air" else win_h / 2 + 80 * current_sc - 34 * current_sc
             floating_texts.append({"x": bx, "y": by - 16 * current_sc, "text": "-5", "color": "#90E0EF", "life": 20})
             kill_boss_if_dead(bx, by)
     else:
@@ -530,98 +1294,140 @@ def use_ability():
         floating_texts.append({"x": ele_x, "y": mount_cy - 65 * esc, "text": "ВИХРЬ САВАННЫ!", "color": "#F4A261", "life": 28})
 
 
-def shoot_at(tx, ty):
-    global aim_angle, recoil, flash_timer
+def use_ability():
+    if net_mode == "client":
+        if not menu_open and not game_over:
+            lan_send_client({"type": "ability"})
+    else:
+        use_ability_p(get_local_player())
 
-    w = WEAPONS[cur_w]
-    if reloading or w["cd_left"] > 0.0:
+
+def shoot_angle_p(p, angle):
+    if p["hp"] <= 0:
         return
-    if w["ammo"] <= 0:
-        start_reload()
+    w_def = WEAPONS[p["cur_w"]]
+    wp = p["weapons"][p["cur_w"]]
+    if p["reloading"] or wp["cd_left"] > 0.0:
+        return
+    if wp["ammo"] <= 0:
+        start_reload_p(p)
         return
 
-    dx = tx - gun_x
-    dy = ty - gun_y
-    dist = math.hypot(dx, dy)
-    if dist < 1:
-        return
-
-    aim_angle = math.atan2(dy, dx)
-    spd = w["speed"] * current_sc
+    p["aim_angle"] = angle
+    spd = w_def["speed"] * current_sc
     muzzle = 30 * current_sc
-    bx = gun_x + math.cos(aim_angle) * muzzle
-    by = gun_y + math.sin(aim_angle) * muzzle
+    gx, gy = p["gun_x"], p["gun_y"]
+    bx = gx + math.cos(angle) * muzzle
+    by = gy + math.sin(angle) * muzzle
 
-    for _ in range(w["pellets"]):
-        sp = random.uniform(-w["spread"], w["spread"]) if w["pellets"] > 1 else 0.0
-        ang = aim_angle + sp
+    for _ in range(w_def["pellets"]):
+        sp = random.uniform(-w_def["spread"], w_def["spread"]) if w_def["pellets"] > 1 else 0.0
+        ang = angle + sp
         projectiles.append({
             "x": bx, "y": by,
             "vx": math.cos(ang) * spd,
             "vy": math.sin(ang) * spd,
-            "kind": w["id"],
-            "grav": w["gravity"] * current_sc,
-            "pierce": w["pierce"],
-            "dmg": w["dmg"],
+            "kind": w_def["id"],
+            "grav": w_def["gravity"] * current_sc,
+            "pierce": w_def["pierce"],
+            "dmg": w_def["dmg"],
             "hit_boss": False,
+            "owner": p["id"],
         })
 
-    w["ammo"] -= 1
-    w["cd_left"] = w["cooldown"]
-    recoil = 7.0
-    if w["id"] in ("rifle", "shotgun"):
-        flash_timer = 3
+    wp["ammo"] -= 1
+    wp["cd_left"] = w_def["cooldown"]
+    p["recoil"] = 7.0
+    if w_def["id"] in ("rifle", "shotgun"):
+        p["flash_timer"] = 3
 
-    if w["ammo"] == 0:
-        start_reload()
+    if wp["ammo"] == 0:
+        start_reload_p(p)
 
 
-def handle_shop_click(key):
-    global coins, cur_w, reloading, reload_progress, max_hp, hp, jump_power, armor_lvl
+def shoot_at(tx, ty):
+    p = get_local_player()
+    dx = tx - p["gun_x"]
+    dy = ty - p["gun_y"]
+    if math.hypot(dx, dy) < 1:
+        return
+    ang = math.atan2(dy, dx)
+    p["aim_angle"] = ang
+    if net_mode == "client":
+        if p["hp"] > 0 and not p["reloading"] and p["weapons"][p["cur_w"]]["cd_left"] <= 0.0:
+            lan_send_client({"type": "shoot", "ang": round(ang, 4)})
+    else:
+        shoot_angle_p(p, ang)
 
+
+def handle_shop_click_p(p, key):
     if key.startswith("w_"):
         w_idx = int(key.split("_")[1])
-        w = WEAPONS[w_idx]
-        if w["unlocked"]:
-            cur_w = w_idx
-            reloading = False
-            reload_progress = 0.0
-        elif coins >= w["cost"]:
-            coins -= w["cost"]
-            w["unlocked"] = True
-            w["ammo"] = w["max_ammo"]
-            cur_w = w_idx
-            reloading = False
-            reload_progress = 0.0
+        w_def = WEAPONS[w_idx]
+        wp = p["weapons"][w_idx]
+        if wp["unlocked"]:
+            p["cur_w"] = w_idx
+            p["reloading"] = False
+            p["reload_prog"] = 0.0
+        elif p["coins"] >= w_def["cost"]:
+            p["coins"] -= w_def["cost"]
+            wp["unlocked"] = True
+            wp["ammo"] = w_def["max_ammo"]
+            p["cur_w"] = w_idx
+            p["reloading"] = False
+            p["reload_prog"] = 0.0
         return
 
-    it = ele_upg[key]
-    if it["lvl"] >= it["max"] or coins < it["cost"]:
+    it = p["ele_upg"][key]
+    if it["lvl"] >= it["max"] or p["coins"] < it["cost"]:
         return
-    coins -= it["cost"]
+    p["coins"] -= it["cost"]
     it["lvl"] += 1
     it["cost"] = int(it["cost"] * 1.6) + 2
     if key == "hp":
-        max_hp += 25
-        hp = min(max_hp, hp + 40)
+        p["max_hp"] += 25
+        p["hp"] = min(p["max_hp"], p["hp"] + 40)
     elif key == "jump":
-        jump_power += 2.2
+        p["jump_power"] += 2.2
     elif key == "armor":
-        armor_lvl += 1
+        p["armor_lvl"] += 1
+
+
+def handle_shop_click(key):
+    if net_mode == "client":
+        lan_send_client({"type": "buy", "key": key})
+    else:
+        handle_shop_click_p(get_local_player(), key)
 
 
 def handle_pointer_move(px, py):
-    global mouse_x, mouse_y, aim_angle
+    global mouse_x, mouse_y, last_aim_send
     mouse_x, mouse_y = px, py
-    if not menu_open and not paused and not shop_open and not game_over:
-        dx = mouse_x - gun_x
-        dy = mouse_y - gun_y
+    p = get_local_player()
+    if not menu_open and not shop_open and not game_over and (net_mode != "solo" or not paused):
+        dx = mouse_x - p["gun_x"]
+        dy = mouse_y - p["gun_y"]
         if math.hypot(dx, dy) >= 4:
-            aim_angle = math.atan2(dy, dx)
+            p["aim_angle"] = math.atan2(dy, dx)
+            if net_mode == "client":
+                now = time.monotonic()
+                if now - last_aim_send >= 0.06:
+                    last_aim_send = now
+                    lan_send_client({"type": "aim", "ang": round(p["aim_angle"], 3)})
+
+
+def _return_to_start_menu():
+    global menu_open, screen_mode, paused, shop_open, game_over
+    lan_stop()
+    paused = False
+    shop_open = False
+    game_over = False
+    menu_open = True
+    screen_mode = "start_menu"
 
 
 def handle_pointer_down(px, py, button=1):
-    global paused, shop_open, menu_open, game_over, mouse_x, mouse_y
+    global paused, shop_open, menu_open, game_over, mouse_x, mouse_y, screen_mode, ip_input, cur_level
     mouse_x, mouse_y = px, py
 
     if button == 3:
@@ -632,18 +1438,87 @@ def handle_pointer_down(px, py, button=1):
         return
 
     if menu_open:
-        for lvl_id, box in menu_boxes.items():
-            if in_box(px, py, box):
-                select_level(lvl_id)
+        if screen_mode == "start_menu":
+            if "solo" in ui_boxes and in_box(px, py, ui_boxes["solo"]):
+                screen_mode = "level_select"
+            elif "lan" in ui_boxes and in_box(px, py, ui_boxes["lan"]):
+                screen_mode = "lan_menu"
+            return
+        elif screen_mode == "level_select":
+            if "back" in ui_boxes and in_box(px, py, ui_boxes["back"]):
+                screen_mode = "start_menu"
                 return
+            for lvl_id, box in menu_boxes.items():
+                if in_box(px, py, box):
+                    select_level(lvl_id)
+                    return
+            return
+        elif screen_mode == "lan_menu":
+            if "back" in ui_boxes and in_box(px, py, ui_boxes["back"]):
+                screen_mode = "start_menu"
+            elif "host" in ui_boxes and in_box(px, py, ui_boxes["host"]):
+                lan_start_host()
+            elif "join" in ui_boxes and in_box(px, py, ui_boxes["join"]):
+                screen_mode = "lan_join"
+                lan_start_discovery()
+            return
+        elif screen_mode == "lan_host_lobby":
+            if "back" in ui_boxes and in_box(px, py, ui_boxes["back"]):
+                lan_stop()
+                screen_mode = "lan_menu"
+                return
+            if "start" in ui_boxes and in_box(px, py, ui_boxes["start"]):
+                lan_start_coop_game()
+                return
+            for lid in LEVEL_ORDER:
+                k = f"lvl_{lid}"
+                if k in ui_boxes and in_box(px, py, ui_boxes[k]):
+                    cur_level = lid
+                    lan_broadcast_lobby()
+                    return
+            return
+        elif screen_mode == "lan_join":
+            if "back" in ui_boxes and in_box(px, py, ui_boxes["back"]):
+                lan_stop()
+                screen_mode = "lan_menu"
+                return
+            for k, box in ui_boxes.items():
+                if k.startswith("room_") and in_box(px, py, box):
+                    rip = k[5:]
+                    with net_lock:
+                        rm = lan_rooms.get(rip)
+                    if rm:
+                        lan_connect(rm["ip"], rm["port"])
+                    return
+            for ch in "0123456789.":
+                kb = f"ip_{ch}"
+                if kb in ui_boxes and in_box(px, py, ui_boxes[kb]):
+                    if len(ip_input) < 15:
+                        ip_input += ch
+                    return
+            if "ip_del" in ui_boxes and in_box(px, py, ui_boxes["ip_del"]):
+                ip_input = ip_input[:-1]
+                return
+            if "connect" in ui_boxes and in_box(px, py, ui_boxes["connect"]):
+                lan_connect(ip_input, TCP_PORT)
+                return
+            return
+        elif screen_mode == "lan_client_lobby":
+            if "back" in ui_boxes and in_box(px, py, ui_boxes["back"]):
+                lan_stop()
+                screen_mode = "lan_join"
+                lan_start_discovery()
+            return
         return
 
     if game_over:
         if in_box(px, py, restart_btn_box):
-            reset_game()
+            if net_mode == "host":
+                lan_start_coop_game()
+            elif net_mode == "solo":
+                reset_game()
         elif in_box(px, py, go_menu_btn_box):
-            game_over = False
-            menu_open = True
+            _return_to_start_menu()
         return
 
     if shop_open:
@@ -657,9 +1532,7 @@ def handle_pointer_down(px, py, button=1):
         return
 
     if in_box(px, py, menu_btn_box):
-        paused = False
-        shop_open = False
-        menu_open = True
+        _return_to_start_menu()
         return
 
     if in_box(px, py, shop_btn_box):
@@ -672,8 +1545,7 @@ def handle_pointer_down(px, py, button=1):
 
     if paused:
         if in_box(px, py, pause_menu_btn_box):
-            paused = False
-            menu_open = True
+            _return_to_start_menu()
         else:
             paused = False
         return
@@ -698,27 +1570,90 @@ def handle_pointer_down(px, py, button=1):
 
 
 def handle_key_down(key):
-    global paused, shop_open, menu_open, game_over
+    global paused, shop_open, menu_open, game_over, screen_mode, ip_input, cur_level
 
     if menu_open:
-        if key == "1":
-            select_level(LEVEL_ORDER[0])
-            return True
-        elif key == "2":
-            select_level(LEVEL_ORDER[1])
-            return True
-        elif key == "3":
-            select_level(LEVEL_ORDER[2])
-            return True
+        if screen_mode == "start_menu":
+            if key in ("1", "enter", "numpadenter"):
+                screen_mode = "level_select"
+                return True
+            elif key == "2":
+                screen_mode = "lan_menu"
+                return True
+            return False
+        elif screen_mode == "level_select":
+            if key == "escape":
+                screen_mode = "start_menu"
+                return True
+            if key == "1":
+                select_level(LEVEL_ORDER[0])
+                return True
+            elif key == "2":
+                select_level(LEVEL_ORDER[1])
+                return True
+            elif key == "3":
+                select_level(LEVEL_ORDER[2])
+                return True
+            return False
+        elif screen_mode == "lan_menu":
+            if key == "escape":
+                screen_mode = "start_menu"
+                return True
+            elif key == "1":
+                lan_start_host()
+                return True
+            elif key == "2":
+                screen_mode = "lan_join"
+                lan_start_discovery()
+                return True
+            return False
+        elif screen_mode == "lan_host_lobby":
+            if key == "escape":
+                lan_stop()
+                screen_mode = "lan_menu"
+                return True
+            elif key in ("enter", "numpadenter", "spacebar"):
+                lan_start_coop_game()
+                return True
+            elif key in ("1", "2", "3"):
+                cur_level = LEVEL_ORDER[int(key) - 1]
+                lan_broadcast_lobby()
+                return True
+            return False
+        elif screen_mode == "lan_join":
+            if key == "escape":
+                lan_stop()
+                screen_mode = "lan_menu"
+                return True
+            elif key == "backspace":
+                ip_input = ip_input[:-1]
+                return True
+            elif key in ("enter", "numpadenter"):
+                lan_connect(ip_input, TCP_PORT)
+                return True
+            elif len(key) == 1 and key in "0123456789.":
+                if len(ip_input) < 15:
+                    ip_input += key
+                return True
+            return False
+        elif screen_mode == "lan_client_lobby":
+            if key == "escape":
+                lan_stop()
+                screen_mode = "lan_join"
+                lan_start_discovery()
+                return True
+            return False
         return False
 
     if game_over:
         if key in ("enter", "numpadenter", "spacebar"):
-            reset_game()
+            if net_mode == "host":
+                lan_start_coop_game()
+            elif net_mode == "solo":
+                reset_game()
             return True
         elif key == "escape":
-            game_over = False
-            menu_open = True
+            _return_to_start_menu()
             return True
         return False
 
@@ -739,7 +1674,7 @@ def handle_key_down(key):
             paused = not paused
         return True
 
-    if shop_open or paused:
+    if shop_open or (net_mode == "solo" and paused):
         return False
 
     if key in ("spacebar", "w", "up"):
@@ -1326,8 +2261,8 @@ def draw_boss_projectiles(surf, sc):
             draw_oval(surf, x - r * 0.4, y - r * 0.4, x + r * 0.2, y + r * 0.2, fill="#8D6E63")
 
 
-def draw_leg(surf, hx, hy, phase, color, sc):
-    if jump_y > 2:
+def draw_leg(surf, hx, hy, phase, color, sc, p_jump_y=0.0):
+    if p_jump_y > 2:
         ang1, ang2 = 0.45, -0.35
     else:
         ang1 = math.sin(phase) * 0.55
@@ -1339,80 +2274,87 @@ def draw_leg(surf, hx, hy, phase, color, sc):
     return fx, fy
 
 
-def draw_rider(surf, rx, ry, sc):
-    global gun_x, gun_y
+def draw_rider(surf, rx, ry, sc, p):
     ow = max(1.2, 2 * sc)
+    aim = p["aim_angle"]
+    scarf = p.get("scarf", "#C0392B")
 
-    draw_arc_shape(surf, rx - 28 * sc, ry - 6 * sc, rx + 28 * sc, ry + 26 * sc, 0, 180, fill="#C0392B", outline="#7B241C", width=ow)
+    draw_arc_shape(surf, rx - 28 * sc, ry - 6 * sc, rx + 28 * sc, ry + 26 * sc, 0, 180, fill=scarf, outline="#3D2B1F", width=ow)
     draw_smooth_line(surf, [(rx - 2 * sc, ry + 2 * sc), (rx + 6 * sc, ry + 16 * sc), (rx + 1 * sc, ry + 28 * sc)], 9 * sc, "#3D5A80")
     draw_oval(surf, rx - 4 * sc, ry + 24 * sc, rx + 9 * sc, ry + 33 * sc, fill="#4A2E1B")
     draw_poly(surf, [(rx - 11 * sc, ry + 4 * sc), (rx + 10 * sc, ry + 4 * sc), (rx + 8 * sc, ry - 26 * sc), (rx - 10 * sc, ry - 26 * sc)], fill="#E0C097", outline="#5C4033", width=ow)
     draw_oval(surf, rx - 9 * sc, ry - 45 * sc, rx + 11 * sc, ry - 25 * sc, fill="#F5CBA7", outline="#5C4033", width=ow)
-    eye_dx = 4 * sc if math.cos(aim_angle) >= 0 else -4 * sc
+    eye_dx = 4 * sc if math.cos(aim) >= 0 else -4 * sc
     draw_oval(surf, rx + eye_dx - 1.5 * sc, ry - 37 * sc, rx + eye_dx + 1.5 * sc, ry - 34 * sc, fill="#222222")
     draw_oval(surf, rx - 17 * sc, ry - 46 * sc, rx + 19 * sc, ry - 39 * sc, fill="#C29B61", outline="#5C4033", width=ow)
     draw_arc_shape(surf, rx - 10 * sc, ry - 56 * sc, rx + 12 * sc, ry - 36 * sc, 0, 180, fill="#D4AE72", outline="#5C4033", width=ow)
 
-    gun_x = rx + 2 * sc
-    gun_y = ry - 18 * sc
+    gx = rx + 2 * sc
+    gy = ry - 18 * sc
+    p["gun_x"] = gx
+    p["gun_y"] = gy
 
-    ca, sa = math.cos(aim_angle), math.sin(aim_angle)
-    sh = -recoil * sc
-    wid = WEAPONS[cur_w]["id"]
+    ca, sa = math.cos(aim), math.sin(aim)
+    sh = -p["recoil"] * sc
+    wid = WEAPONS[p["cur_w"]]["id"]
 
-    hx, hy = gun_x + ca * (11 * sc + sh), gun_y + sa * (11 * sc + sh)
-    draw_smooth_line(surf, [(gun_x, gun_y), (hx, hy)], 6 * sc, "#D4B083")
+    hx, hy = gx + ca * (11 * sc + sh), gy + sa * (11 * sc + sh)
+    draw_smooth_line(surf, [(gx, gy), (hx, hy)], 6 * sc, "#D4B083")
 
     if wid == "spear":
-        x1, y1 = gun_x + ca * (-20 * sc + sh), gun_y + sa * (-20 * sc + sh)
-        x2, y2 = gun_x + ca * (34 * sc + sh), gun_y + sa * (34 * sc + sh)
-        tx, ty = gun_x + ca * (44 * sc + sh), gun_y + sa * (44 * sc + sh)
+        x1, y1 = gx + ca * (-20 * sc + sh), gy + sa * (-20 * sc + sh)
+        x2, y2 = gx + ca * (34 * sc + sh), gy + sa * (34 * sc + sh)
+        tx, ty = gx + ca * (44 * sc + sh), gy + sa * (44 * sc + sh)
         draw_smooth_line(surf, [(x1, y1), (x2, y2)], max(2, 4 * sc), "#8D5524")
         px, py = -sa * 4 * sc, ca * 4 * sc
         draw_poly(surf, [(x2 + px, y2 + py), (tx, ty), (x2 - px, y2 - py)], fill="#CED4DA", outline="#343A40")
     elif wid == "bow":
         px, py = -sa * 16 * sc, ca * 16 * sc
-        cx_b, cy_b = gun_x + ca * (16 * sc + sh), gun_y + sa * (16 * sc + sh)
-        tip1x, tip1y = gun_x + ca * (8 * sc + sh) + px, gun_y + sa * (8 * sc + sh) + py
-        tip2x, tip2y = gun_x + ca * (8 * sc + sh) - px, gun_y + sa * (8 * sc + sh) - py
+        cx_b, cy_b = gx + ca * (16 * sc + sh), gy + sa * (16 * sc + sh)
+        tip1x, tip1y = gx + ca * (8 * sc + sh) + px, gy + sa * (8 * sc + sh) + py
+        tip2x, tip2y = gx + ca * (8 * sc + sh) - px, gy + sa * (8 * sc + sh) - py
         draw_smooth_line(surf, [(tip1x, tip1y), (cx_b, cy_b), (tip2x, tip2y)], max(2, 3.5 * sc), "#8D5524")
         draw_line_seg(surf, tip1x, tip1y, tip2x, tip2y, max(1.0, 1.5 * sc), "#FFF8E7")
-        w_cur = WEAPONS[cur_w]
-        if w_cur["cd_left"] <= 0.0 and not reloading and w_cur["ammo"] > 0:
-            ax1, ay1 = gun_x + ca * (6 * sc + sh), gun_y + sa * (6 * sc + sh)
-            ax2, ay2 = gun_x + ca * (28 * sc + sh), gun_y + sa * (28 * sc + sh)
-            atx, aty = gun_x + ca * (34 * sc + sh), gun_y + sa * (34 * sc + sh)
+        wp = p["weapons"][p["cur_w"]]
+        if wp["cd_left"] <= 0.0 and not p["reloading"] and wp["ammo"] > 0:
+            ax1, ay1 = gx + ca * (6 * sc + sh), gy + sa * (6 * sc + sh)
+            ax2, ay2 = gx + ca * (28 * sc + sh), gy + sa * (28 * sc + sh)
+            atx, aty = gx + ca * (34 * sc + sh), gy + sa * (34 * sc + sh)
             apx, apy = -sa * 3 * sc, ca * 3 * sc
             draw_line_seg(surf, ax1, ay1, ax2, ay2, max(2.0, 2.2 * sc), "#D4A373")
             draw_poly(surf, [(ax2 + apx, ay2 + apy), (atx, aty), (ax2 - apx, ay2 - apy)], fill="#E2E8F0", outline="#343A40")
             draw_line_seg(surf, ax1, ay1, ax1 - ca * 4 * sc + apx, ay1 - sa * 4 * sc + apy, max(2.0, 2.0 * sc), "#E63946")
             draw_line_seg(surf, ax1, ay1, ax1 - ca * 4 * sc - apx, ay1 - sa * 4 * sc - apy, max(2.0, 2.0 * sc), "#E63946")
     else:
-        bx1, by1 = gun_x + ca * (-8 * sc + sh), gun_y + sa * (-8 * sc + sh)
-        bx2, by2 = gun_x + ca * (14 * sc + sh), gun_y + sa * (14 * sc + sh)
+        bx1, by1 = gx + ca * (-8 * sc + sh), gy + sa * (-8 * sc + sh)
+        bx2, by2 = gx + ca * (14 * sc + sh), gy + sa * (14 * sc + sh)
         length = 38 if wid == "rifle" else 30
-        gx2, gy2 = gun_x + ca * (length * sc + sh), gun_y + sa * (length * sc + sh)
+        gx2, gy2 = gx + ca * (length * sc + sh), gy + sa * (length * sc + sh)
         draw_smooth_line(surf, [(bx1, by1), (bx2, by2)], max(3, 6 * sc), "#6E472B")
         draw_smooth_line(surf, [(bx2, by2), (gx2, gy2)], max(2, (4 if wid == "rifle" else 7) * sc), "#2B2D42")
-        if flash_timer > 0:
-            r = (7 + flash_timer * 2) * sc
+        if p["flash_timer"] > 0:
+            r = (7 + p["flash_timer"] * 2) * sc
             draw_oval(surf, gx2 - r, gy2 - r, gx2 + r, gy2 + r, fill="#FFF275", outline="#FF9F1C", width=max(1, 2 * sc))
 
 
-def draw_elephant(surf, cx, ground_y, phase, sc):
+def draw_elephant(surf, cx, ground_y, phase, sc, p=None, show_label=False):
+    if p is None:
+        p = get_local_player()
     lvl = LEVELS[cur_level]
     animal = lvl["animal"]
     esc = sc * lvl["scale"]
     mount_cy = ground_y - 80 * esc
 
-    bob = 0 if jump_y > 0 else math.sin(phase * 2) * 6 * esc
-    y = mount_cy + bob - jump_y * sc
+    jy = p["jump_y"]
+    bob = 0 if jy > 0 else math.sin(phase * 2) * 6 * esc
+    y = mount_cy + bob - jy * sc
     ow = max(1.5, 2.5 * esc)
 
-    shadow_scale = max(0.4, 1.0 - jump_y * 0.004)
+    shadow_scale = max(0.4, 1.0 - jy * 0.004)
     draw_oval(surf, cx - 76 * esc * shadow_scale, ground_y - 8 * esc, cx + 82 * esc * shadow_scale, ground_y + 12 * esc, fill=lvl["shadow_color"])
 
-    hurt = (invuln_timer > 0 and (invuln_timer // 3) % 2 == 0)
+    is_down = (p["hp"] <= 0)
+    hurt = is_down or (p["invuln"] > 0 and (p["invuln"] // 3) % 2 == 0)
     if animal == "mammoth":
         body_c = "#E76F51" if hurt else "#6B4423"
         head_c = "#E76F51" if hurt else "#7D522D"
@@ -1432,8 +2374,8 @@ def draw_elephant(surf, cx, ground_y, phase, sc):
         ear_c = "#877E75"
         line_c = "#4A4238"
 
-    draw_leg(surf, cx - 46 * esc, y + 20 * esc, phase + math.pi, dark_c, esc)
-    draw_leg(surf, cx + 40 * esc, y + 20 * esc, phase + 0.7, dark_c, esc)
+    draw_leg(surf, cx - 46 * esc, y + 20 * esc, phase + math.pi, dark_c, esc, jy)
+    draw_leg(surf, cx + 40 * esc, y + 20 * esc, phase + 0.7, dark_c, esc, jy)
 
     tail_wave = math.sin(phase * 2) * 7 * esc
     tx, ty = cx - 104 * esc, y + 8 * esc + tail_wave
@@ -1446,17 +2388,18 @@ def draw_elephant(surf, cx, ground_y, phase, sc):
         for fx_off in (-55, -30, -5, 20, 42):
             draw_poly(surf, [(cx + (fx_off - 14) * esc, y + 26 * esc), (cx + fx_off * esc, y + 48 * esc), (cx + (fx_off + 14) * esc, y + 26 * esc)], fill=dark_c)
 
-    if animal == "indian" and armor_lvl == 0:
+    ar = p["armor_lvl"]
+    if animal == "indian" and ar == 0:
         draw_arc_shape(surf, cx - 56 * esc, y - 46 * esc, cx + 44 * esc, y + 18 * esc, 12, 156, fill="#D62828", outline="#FFD166", width=max(1.5, 2.2 * esc))
 
-    if armor_lvl > 0:
-        a_col = "#A8DADC" if armor_lvl == 1 else ("#FFD166" if armor_lvl == 2 else "#FF4D6D")
+    if ar > 0:
+        a_col = "#A8DADC" if ar == 1 else ("#FFD166" if ar == 2 else "#FF4D6D")
         draw_arc_shape(surf, cx - 58 * esc, y - 46 * esc, cx + 48 * esc, y + 24 * esc, 10, 160, fill=a_col, outline=line_c, width=ow)
 
-    draw_rider(surf, cx - 6 * esc, y - 46 * esc, sc)
+    draw_rider(surf, cx - 6 * esc, y - 46 * esc, sc, p)
 
-    f_back = draw_leg(surf, cx - 50 * esc, y + 22 * esc, phase, body_c, esc)
-    f_front = draw_leg(surf, cx + 36 * esc, y + 22 * esc, phase + math.pi + 0.7, body_c, esc)
+    f_back = draw_leg(surf, cx - 50 * esc, y + 22 * esc, phase, body_c, esc, jy)
+    f_front = draw_leg(surf, cx + 36 * esc, y + 22 * esc, phase + math.pi + 0.7, body_c, esc, jy)
 
     draw_oval(surf, cx + 36 * esc, y - 60 * esc, cx + 110 * esc, y + 10 * esc, fill=head_c, outline=line_c, width=ow)
     if animal == "mammoth":
@@ -1464,7 +2407,7 @@ def draw_elephant(surf, cx, ground_y, phase, sc):
     elif animal == "indian":
         draw_oval(surf, cx + 48 * esc, y - 66 * esc, cx + 94 * esc, y - 38 * esc, fill=head_c, outline=line_c, width=ow)
 
-    tusk_col = "#FFD700" if armor_lvl >= 3 else "#FFFCE6"
+    tusk_col = "#FFD700" if ar >= 3 else "#FFFCE6"
     if animal == "mammoth":
         tusk_pts = [
             (cx + 92 * esc, y - 6 * esc), (cx + 132 * esc, y + 6 * esc),
@@ -1493,15 +2436,22 @@ def draw_elephant(surf, cx, ground_y, phase, sc):
     draw_oval(surf, cx + 85 * esc, y - 33 * esc, cx + 91 * esc, y - 27 * esc, fill="#000000")
     draw_arc_shape(surf, cx + 80 * esc, y - 18 * esc, cx + 102 * esc, y - 2 * esc, 200, 130, outline=line_c, width=max(1.5, 2 * esc), stroke_only=True)
 
-    if ability_active > 0.0 and animal == "indian":
+    aa = p["ability_active"]
+    sh_t = p["shield_timer"]
+    if aa > 0.0 and animal == "indian":
         draw_dashed_oval(surf, cx - 102 * esc, y - 76 * esc, cx + 126 * esc, y + 66 * esc, "#FFD166", width=max(2, 2.5 * sc))
-        draw_text(surf, cx, y - 84 * esc, f"СПРЯТАН {ability_active:.1f}с", max(10, int(12 * sc)), "#FFD166")
+        draw_text(surf, cx, y - 84 * esc, f"СПРЯТАН {aa:.1f}с", max(10, int(12 * sc)), "#FFD166")
 
-    if shield_timer > 0.0 or (ability_active > 0.0 and animal == "african"):
-        sh_col = "#F4A261" if (ability_active > 0.0 and animal == "african" and shield_timer <= 0.0) else "#4CC9F0"
+    if sh_t > 0.0 or (aa > 0.0 and animal == "african"):
+        sh_col = "#F4A261" if (aa > 0.0 and animal == "african" and sh_t <= 0.0) else "#4CC9F0"
         draw_oval(surf, cx - 105 * esc, y - 80 * esc, cx + 132 * esc, y + 72 * esc, outline=sh_col, width=max(2.5, 3.2 * sc))
 
-    if not menu_open and not paused and not shop_open and not game_over and jump_y == 0 and random.random() < 0.35:
+    if show_label:
+        lbl_txt = f"{p['name']} ({p['down_timer']:.0f}с)" if is_down else p["name"]
+        lbl_col = "#FF6B6B" if is_down else ("#7AE582" if p["id"] == local_pid else "#FFD166")
+        draw_text(surf, cx - 4 * esc, y - 102 * esc, lbl_txt, max(10, int(11 * sc)), lbl_col)
+
+    if net_mode != "client" and not menu_open and not (net_mode == "solo" and (paused or shop_open)) and not game_over and jy == 0 and random.random() < 0.35:
         fx, fy = random.choice([f_back, f_front])
         if fy > ground_y - 16 * esc:
             dust_particles.append({"x": fx - 8 * esc, "y": fy + 4 * esc, "r": random.uniform(4, 9) * esc, "life": 14})
@@ -1510,6 +2460,7 @@ def draw_elephant(surf, cx, ground_y, phase, sc):
 def draw_shop(surf, W, H, sc):
     global shop_close_box, shop_boxes
     shop_boxes = {}
+    p = get_local_player()
 
     pw = min(W - 30 * sc, 380 * sc)
     ph = min(H - 70 * sc, 365 * sc)
@@ -1523,7 +2474,7 @@ def draw_shop(surf, W, H, sc):
     f_item = max(9, int(10 * sc))
     f_sub = max(8, int(9 * sc))
 
-    draw_text(surf, x1 + 16 * sc, y1 + 22 * sc, f"МАГАЗИН   ${coins}", f_title, "#FFD166", anchor="w")
+    draw_text(surf, x1 + 16 * sc, y1 + 22 * sc, f"МАГАЗИН   ${p['coins']}", f_title, "#FFD166", anchor="w")
 
     cx1, cy1, cx2, cy2 = x2 - 38 * sc, y1 + 8 * sc, x2 - 10 * sc, y1 + 36 * sc
     shop_close_box = (cx1, cy1, cx2, cy2)
@@ -1541,26 +2492,27 @@ def draw_shop(surf, W, H, sc):
     btn_h = (ph - 76 * sc) / 3 - 8 * sc
 
     for idx, w_i in enumerate([1, 2, 3]):
-        w = WEAPONS[w_i]
+        w_def = WEAPONS[w_i]
+        wp = p["weapons"][w_i]
         iy1 = top_y + 16 * sc + idx * (btn_h + 8 * sc)
         iy2 = iy1 + btn_h
         shop_boxes[f"w_{w_i}"] = (left_x, iy1, left_x + col_w, iy2)
 
-        is_eq = (cur_w == w_i)
-        can_buy = (not w["unlocked"]) and (coins >= w["cost"])
-        out_c = "#7AE582" if is_eq else ("#FFD166" if (w["unlocked"] or can_buy) else "#543D2E")
-        draw_rounded_rect(surf, left_x, iy1, left_x + col_w, iy2, 10 * sc, fill="#3A2A20" if (w["unlocked"] or can_buy) else "#2B201A", outline=out_c, width=1.8)
+        is_eq = (p["cur_w"] == w_i)
+        can_buy = (not wp["unlocked"]) and (p["coins"] >= w_def["cost"])
+        out_c = "#7AE582" if is_eq else ("#FFD166" if (wp["unlocked"] or can_buy) else "#543D2E")
+        draw_rounded_rect(surf, left_x, iy1, left_x + col_w, iy2, 10 * sc, fill="#3A2A20" if (wp["unlocked"] or can_buy) else "#2B201A", outline=out_c, width=1.8)
 
-        draw_text(surf, left_x + col_w / 2, iy1 + btn_h * 0.25, w["name"], f_item, "#FFF8E7")
+        draw_text(surf, left_x + col_w / 2, iy1 + btn_h * 0.25, w_def["name"], f_item, "#FFF8E7")
         desc = "Стрела (2 сек)" if w_i == 1 else ("Прямой бой" if w_i == 2 else "4 дробины")
         draw_text(surf, left_x + col_w / 2, iy1 + btn_h * 0.53, desc, f_sub, "#D8C3A5")
 
-        st_txt = "В РУКАХ" if is_eq else ("ВЗЯТЬ" if w["unlocked"] else f"КУПИТЬ ${w['cost']}")
-        st_col = "#7AE582" if is_eq else ("#4CC9F0" if w["unlocked"] else ("#FFD166" if can_buy else "#FF6B6B"))
+        st_txt = "В РУКАХ" if is_eq else ("ВЗЯТЬ" if wp["unlocked"] else f"КУПИТЬ ${w_def['cost']}")
+        st_col = "#7AE582" if is_eq else ("#4CC9F0" if wp["unlocked"] else ("#FFD166" if can_buy else "#FF6B6B"))
         draw_text(surf, left_x + col_w / 2, iy1 + btn_h * 0.80, st_txt, f_item, st_col)
 
     ele_items = [
-        ("hp", "Макс HP +25", f"HP: {hp}/{max_hp}"),
+        ("hp", "Макс HP +25", f"HP: {p['hp']}/{p['max_hp']}"),
         ("jump", "Прыжок выше", "Выше прыгает"),
         ("armor", "Броня/Бивни", "3ур: таран!"),
     ]
@@ -1569,9 +2521,9 @@ def draw_shop(surf, W, H, sc):
         iy2 = iy1 + btn_h
         shop_boxes[key] = (right_x, iy1, right_x + col_w, iy2)
 
-        it = ele_upg[key]
+        it = p["ele_upg"][key]
         is_max = it["lvl"] >= it["max"]
-        can_buy = (not is_max) and (coins >= it["cost"])
+        can_buy = (not is_max) and (p["coins"] >= it["cost"])
         out_c = "#7AE582" if is_max else ("#FFD166" if can_buy else "#543D2E")
         draw_rounded_rect(surf, right_x, iy1, right_x + col_w, iy2, 10 * sc, fill="#3A2A20" if can_buy else "#2B201A", outline=out_c, width=1.8)
 
@@ -1582,9 +2534,215 @@ def draw_shop(surf, W, H, sc):
         draw_text(surf, right_x + col_w / 2, iy1 + btn_h * 0.80, p_txt, f_item, p_col)
 
 
+def _draw_back_btn(surf, x1, y1, sc, label="НАЗАД"):
+    bw, bh = 86 * sc, 28 * sc
+    box = (x1 + 14 * sc, y1 + 14 * sc, x1 + 14 * sc + bw, y1 + 14 * sc + bh)
+    ui_boxes["back"] = box
+    draw_rounded_rect(surf, box[0], box[1], box[2], box[3], 8 * sc, fill="#3D2B1F", outline="#D8C3A5", width=1.5)
+    draw_text(surf, (box[0] + box[2]) / 2, (box[1] + box[3]) / 2, label, max(10, int(11 * sc)), "#FFF8E7")
+
+
+def draw_start_menu(surf, W, H, sc):
+    pw = min(W - 30 * sc, 450 * sc)
+    ph = min(H - 50 * sc, 290 * sc)
+    x1, y1 = W / 2 - pw / 2, H / 2 - ph / 2
+    x2, y2 = W / 2 + pw / 2, H / 2 + ph / 2
+
+    draw_rounded_rect(surf, x1, y1, x2, y2, 20 * sc, fill="#241812", outline="#E9C46A", width=3)
+    draw_text(surf, W / 2, y1 + 38 * sc, "СЛОН В САВАННЕ 2D", max(18, int(22 * sc)), "#FFD166")
+    draw_text(surf, W / 2, y1 + 66 * sc, "Выберите режим игры", max(10, int(12 * sc)), "#D8C3A5")
+
+    bw = pw - 44 * sc
+    bh = 74 * sc
+    bx1, bx2 = W / 2 - bw / 2, W / 2 + bw / 2
+
+    s_y1, s_y2 = y1 + 92 * sc, y1 + 92 * sc + bh
+    ui_boxes["solo"] = (bx1, s_y1, bx2, s_y2)
+    draw_rounded_rect(surf, bx1, s_y1, bx2, s_y2, 14 * sc, fill="#2A9D8F", outline="#FFFFFF", width=2)
+    draw_text(surf, W / 2, s_y1 + bh * 0.36, "1. ОДИНОЧНАЯ ИГРА", max(14, int(16 * sc)), "#FFFFFF")
+    draw_text(surf, W / 2, s_y1 + bh * 0.72, "3 карты • Боссы • Улучшения", max(9, int(10 * sc)), "#E0FBFC")
+
+    l_y1, l_y2 = s_y2 + 16 * sc, s_y2 + 16 * sc + bh
+    ui_boxes["lan"] = (bx1, l_y1, bx2, l_y2)
+    draw_rounded_rect(surf, bx1, l_y1, bx2, l_y2, 14 * sc, fill="#1D3557", outline="#FFD166", width=2)
+    draw_text(surf, W / 2, l_y1 + bh * 0.36, "2. ИГРА С ДРУЗЬЯМИ (Wi-Fi)", max(14, int(16 * sc)), "#FFD166")
+    draw_text(surf, W / 2, l_y1 + bh * 0.72, "В одной сети или точке доступа • До 4 игроков", max(9, int(10 * sc)), "#A8DADC")
+
+
+def draw_lan_menu(surf, W, H, sc):
+    pw = min(W - 30 * sc, 460 * sc)
+    ph = min(H - 50 * sc, 295 * sc)
+    x1, y1 = W / 2 - pw / 2, H / 2 - ph / 2
+    x2, y2 = W / 2 + pw / 2, H / 2 + ph / 2
+
+    draw_rounded_rect(surf, x1, y1, x2, y2, 18 * sc, fill="#241812", outline="#4CC9F0", width=2.8)
+    _draw_back_btn(surf, x1, y1, sc)
+    draw_text(surf, W / 2 + 24 * sc, y1 + 30 * sc, "ИГРА В ОДНОЙ СЕТИ", max(15, int(18 * sc)), "#4CC9F0")
+    draw_text(surf, W / 2, y1 + 60 * sc, "Подключитесь к одному Wi-Fi или раздайте точку доступа", max(9, int(10 * sc)), "#D8C3A5")
+
+    bw = pw - 44 * sc
+    bh = 74 * sc
+    bx1, bx2 = W / 2 - bw / 2, W / 2 + bw / 2
+
+    h_y1, h_y2 = y1 + 88 * sc, y1 + 88 * sc + bh
+    ui_boxes["host"] = (bx1, h_y1, bx2, h_y2)
+    draw_rounded_rect(surf, bx1, h_y1, bx2, h_y2, 14 * sc, fill="#2A9D8F", outline="#FFFFFF", width=2)
+    draw_text(surf, W / 2, h_y1 + bh * 0.36, "1. СОЗДАТЬ КОМНАТУ", max(14, int(16 * sc)), "#FFFFFF")
+    draw_text(surf, W / 2, h_y1 + bh * 0.72, "Друзья подключатся к вам", max(9, int(10 * sc)), "#E0FBFC")
+
+    j_y1, j_y2 = h_y2 + 16 * sc, h_y2 + 16 * sc + bh
+    ui_boxes["join"] = (bx1, j_y1, bx2, j_y2)
+    draw_rounded_rect(surf, bx1, j_y1, bx2, j_y2, 14 * sc, fill="#3D5A80", outline="#FFD166", width=2)
+    draw_text(surf, W / 2, j_y1 + bh * 0.36, "2. ПОДКЛЮЧИТЬСЯ К ДРУГУ", max(14, int(16 * sc)), "#FFD166")
+    draw_text(surf, W / 2, j_y1 + bh * 0.72, "Автопоиск комнаты или ввод IP", max(9, int(10 * sc)), "#DCEBF7")
+    if lan_status:
+        draw_text(surf, W / 2, y2 - 14 * sc, lan_status, max(9, int(10 * sc)), "#FF6B6B")
+
+
+def draw_lan_host_lobby(surf, W, H, sc):
+    pw = min(W - 26 * sc, 520 * sc)
+    ph = min(H - 40 * sc, 345 * sc)
+    x1, y1 = W / 2 - pw / 2, H / 2 - ph / 2
+    x2, y2 = W / 2 + pw / 2, H / 2 + ph / 2
+
+    draw_rounded_rect(surf, x1, y1, x2, y2, 18 * sc, fill="#241812", outline="#7AE582", width=2.8)
+    _draw_back_btn(surf, x1, y1, sc, "ВЫЙТИ")
+    draw_text(surf, W / 2 + 24 * sc, y1 + 28 * sc, "КОМНАТА СОЗДАНА", max(15, int(18 * sc)), "#7AE582")
+
+    draw_rounded_rect(surf, x1 + 20 * sc, y1 + 52 * sc, x2 - 20 * sc, y1 + 88 * sc, 10 * sc, fill="#1D3557", outline="#4CC9F0", width=1.6)
+    draw_text(surf, W / 2, y1 + 70 * sc, f"Ваш IP: {host_ip_str}   |   Игроков: {len(players)}/4", max(12, int(14 * sc)), "#FFD166")
+
+    draw_text(surf, W / 2, y1 + 104 * sc, "Выберите карту:", max(10, int(11 * sc)), "#D8C3A5")
+    gap = 8 * sc
+    cw = (pw - 40 * sc - gap * 2) / 3
+    ly1, ly2 = y1 + 116 * sc, y1 + 150 * sc
+    for idx, lid in enumerate(LEVEL_ORDER):
+        cx1 = x1 + 20 * sc + idx * (cw + gap)
+        cx2 = cx1 + cw
+        ui_boxes[f"lvl_{lid}"] = (cx1, ly1, cx2, ly2)
+        is_sel = (cur_level == lid)
+        draw_rounded_rect(surf, cx1, ly1, cx2, ly2, 9 * sc, fill=LEVELS[lid]["card_bg"], outline="#FFD166" if is_sel else "#543D2E", width=2.4 if is_sel else 1.4)
+        draw_text(surf, (cx1 + cx2) / 2, (ly1 + ly2) / 2, f"{idx + 1}. {LEVELS[lid]['title']}", max(10, int(11 * sc)), "#FFD166" if is_sel else "#FFF8E7")
+
+    draw_rounded_rect(surf, x1 + 20 * sc, ly2 + 12 * sc, x2 - 20 * sc, y2 - 64 * sc, 10 * sc, fill="#2B1E16", outline="#543D2E", width=1.4)
+    with net_lock:
+        plist = list(players)
+    for idx, pl in enumerate(plist[:4]):
+        py = ly2 + 30 * sc + idx * 24 * sc
+        role_txt = " (Хост)" if pl["is_host"] else ""
+        draw_text(surf, x1 + 36 * sc, py, f"Игрок {idx + 1}: {pl['name']}{role_txt}", max(11, int(12 * sc)), pl["scarf"], anchor="w")
+
+    sb1 = (x1 + 40 * sc, y2 - 52 * sc, x2 - 40 * sc, y2 - 14 * sc)
+    ui_boxes["start"] = sb1
+    draw_rounded_rect(surf, sb1[0], sb1[1], sb1[2], sb1[3], 12 * sc, fill="#2A9D8F", outline="#FFFFFF", width=2)
+    draw_text(surf, W / 2, (sb1[1] + sb1[3]) / 2, "НАЧАТЬ ИГРУ [Enter]", max(13, int(15 * sc)), "#FFFFFF")
+
+
+def draw_lan_join(surf, W, H, sc):
+    pw = min(W - 22 * sc, 560 * sc)
+    ph = min(H - 36 * sc, 360 * sc)
+    x1, y1 = W / 2 - pw / 2, H / 2 - ph / 2
+    x2, y2 = W / 2 + pw / 2, H / 2 + ph / 2
+
+    draw_rounded_rect(surf, x1, y1, x2, y2, 18 * sc, fill="#241812", outline="#FFD166", width=2.8)
+    _draw_back_btn(surf, x1, y1, sc)
+    draw_text(surf, W / 2 + 24 * sc, y1 + 28 * sc, "ПОИСК КОМНАТ В СЕТИ", max(14, int(17 * sc)), "#FFD166")
+
+    col_w = (pw - 36 * sc) / 2
+    lx = x1 + 14 * sc
+    rx = lx + col_w + 8 * sc
+    top = y1 + 56 * sc
+
+    draw_text(surf, lx + col_w / 2, top, "НАЙДЕННЫЕ КОМНАТЫ", max(10, int(11 * sc)), "#4CC9F0")
+    with net_lock:
+        rooms = list(lan_rooms.values())
+    if not rooms:
+        draw_rounded_rect(surf, lx, top + 14 * sc, lx + col_w, top + 90 * sc, 10 * sc, fill="#2B1E16", outline="#543D2E", width=1.4)
+        draw_text(surf, lx + col_w / 2, top + 44 * sc, "Поиск по Wi-Fi...", max(10, int(12 * sc)), "#D8C3A5")
+        draw_text(surf, lx + col_w / 2, top + 66 * sc, "Или введите IP справа", max(9, int(10 * sc)), "#9E741E")
+    else:
+        for i, rm in enumerate(rooms[:4]):
+            ry1 = top + 14 * sc + i * 48 * sc
+            ry2 = ry1 + 42 * sc
+            ui_boxes[f"room_{rm['ip']}"] = (lx, ry1, lx + col_w, ry2)
+            draw_rounded_rect(surf, lx, ry1, lx + col_w, ry2, 9 * sc, fill="#1D3557", outline="#7AE582", width=1.8)
+            lname = LEVELS.get(rm["level"], {}).get("title", "Саванна")
+            draw_text(surf, lx + 10 * sc, ry1 + 14 * sc, f"{lname} ({rm['count']}/4)", max(10, int(11 * sc)), "#FFD166", anchor="w")
+            draw_text(surf, lx + 10 * sc, ry1 + 30 * sc, f"IP: {rm['ip']}  [ВОЙТИ]", max(9, int(10 * sc)), "#E0FBFC", anchor="w")
+
+    # Правая колонка: ввод IP с экранной цифровой клавиатурой
+    draw_text(surf, rx + col_w / 2, top, "ВВОД IP ВРУЧНУЮ", max(10, int(11 * sc)), "#7AE582")
+    ip_box = (rx, top + 14 * sc, rx + col_w, top + 46 * sc)
+    draw_rounded_rect(surf, ip_box[0], ip_box[1], ip_box[2], ip_box[3], 8 * sc, fill="#1A120D", outline="#E9C46A", width=1.5)
+    disp_ip = ip_input if ip_input else "192.168..."
+    draw_text(surf, rx + col_w / 2, top + 30 * sc, disp_ip, max(12, int(14 * sc)), "#FFFFFF" if ip_input else "#7A6A58")
+
+    keys = ["1", "2", "3", "4", "5", "6", "7", "8", "9", ".", "0", "⌫"]
+    kg = 5 * sc
+    kw = (col_w - kg * 2) / 3
+    kh = 34 * sc
+    ky0 = top + 54 * sc
+    for idx, k in enumerate(keys):
+        r, c = idx // 3, idx % 3
+        kx1 = rx + c * (kw + kg)
+        ky1 = ky0 + r * (kh + kg)
+        kx2, ky2 = kx1 + kw, ky1 + kh
+        bname = "ip_del" if k == "⌫" else f"ip_{k}"
+        ui_boxes[bname] = (kx1, ky1, kx2, ky2)
+        draw_rounded_rect(surf, kx1, ky1, kx2, ky2, 7 * sc, fill="#3D2B1F", outline="#8C6D1F", width=1.2)
+        draw_text(surf, (kx1 + kx2) / 2, (ky1 + ky2) / 2, k, max(11, int(13 * sc)), "#FFF8E7")
+
+    cb = (rx, ky0 + 4 * (kh + kg) + 2 * sc, rx + col_w, y2 - 34 * sc)
+    ui_boxes["connect"] = cb
+    draw_rounded_rect(surf, cb[0], cb[1], cb[2], cb[3], 9 * sc, fill="#2A9D8F", outline="#FFFFFF", width=1.6)
+    draw_text(surf, (cb[0] + cb[2]) / 2, (cb[1] + cb[3]) / 2, "ВОЙТИ ПО IP", max(11, int(13 * sc)), "#FFFFFF")
+
+    if lan_status:
+        draw_text(surf, W / 2, y2 - 18 * sc, lan_status, max(10, int(11 * sc)), "#FFD166")
+
+
+def draw_lan_client_lobby(surf, W, H, sc):
+    pw = min(W - 30 * sc, 450 * sc)
+    ph = min(H - 50 * sc, 290 * sc)
+    x1, y1 = W / 2 - pw / 2, H / 2 - ph / 2
+    x2, y2 = W / 2 + pw / 2, H / 2 + ph / 2
+
+    draw_rounded_rect(surf, x1, y1, x2, y2, 18 * sc, fill="#241812", outline="#4CC9F0", width=2.8)
+    _draw_back_btn(surf, x1, y1, sc, "ВЫЙТИ")
+    draw_text(surf, W / 2 + 24 * sc, y1 + 30 * sc, "ЛОББИ КОМНАТЫ", max(15, int(18 * sc)), "#4CC9F0")
+    lname = LEVELS.get(cur_level, {}).get("title", "Саванна")
+    draw_text(surf, W / 2, y1 + 62 * sc, f"Карта: {lname}", max(12, int(14 * sc)), "#FFD166")
+
+    draw_rounded_rect(surf, x1 + 24 * sc, y1 + 82 * sc, x2 - 24 * sc, y2 - 50 * sc, 10 * sc, fill="#2B1E16", outline="#543D2E", width=1.4)
+    with net_lock:
+        plist = list(players)
+    for idx, pl in enumerate(plist[:4]):
+        py = y1 + 104 * sc + idx * 28 * sc
+        draw_text(surf, x1 + 40 * sc, py, f"Игрок {idx + 1}: {pl['name']}", max(11, int(12 * sc)), pl["scarf"], anchor="w")
+
+    draw_text(surf, W / 2, y2 - 26 * sc, "Ждём, пока хост запустит игру...", max(11, int(12 * sc)), "#7AE582")
+
+
 def draw_menu(surf, W, H, sc):
-    global menu_boxes
+    global menu_boxes, ui_boxes
     menu_boxes = {}
+    ui_boxes = {}
+
+    if screen_mode == "start_menu":
+        draw_start_menu(surf, W, H, sc)
+        return
+    if screen_mode == "lan_menu":
+        draw_lan_menu(surf, W, H, sc)
+        return
+    if screen_mode == "lan_host_lobby":
+        draw_lan_host_lobby(surf, W, H, sc)
+        return
+    if screen_mode == "lan_join":
+        draw_lan_join(surf, W, H, sc)
+        return
+    if screen_mode == "lan_client_lobby":
+        draw_lan_client_lobby(surf, W, H, sc)
+        return
 
     pw = min(W - 30 * sc, 560 * sc)
     ph = min(H - 50 * sc, 350 * sc)
@@ -1592,6 +2750,7 @@ def draw_menu(surf, W, H, sc):
     x2, y2 = W / 2 + pw / 2, H / 2 + ph / 2
 
     draw_rounded_rect(surf, x1, y1, x2, y2, 18 * sc, fill="#241812", outline="#E9C46A", width=3)
+    _draw_back_btn(surf, x1, y1, sc)
 
     f_title = max(16, int(20 * sc))
     f_sub = max(10, int(12 * sc))
@@ -1599,7 +2758,7 @@ def draw_menu(surf, W, H, sc):
     f_card_s = max(9, int(10 * sc))
     f_btn = max(10, int(11 * sc))
 
-    draw_text(surf, W / 2, y1 + 30 * sc, "ВЫБЕРИТЕ УРОВЕНЬ", f_title, "#FFD166")
+    draw_text(surf, W / 2 + 24 * sc, y1 + 30 * sc, "ВЫБЕРИТЕ УРОВЕНЬ", f_title, "#FFD166")
     draw_text(surf, W / 2, y1 + 54 * sc, "Нажмите карточку или клавиши 1, 2, 3", f_sub, "#D8C3A5")
 
     gap = 12 * sc
@@ -1649,6 +2808,7 @@ def draw_hud(surf, W, H, sc):
         draw_menu(surf, W, H, sc)
         return
 
+    p = get_local_player()
     pad = 10 * sc
     top_h = 44 * sc
     card_bg = "#2B1E16"
@@ -1661,22 +2821,32 @@ def draw_hud(surf, W, H, sc):
     f_jump = max(13, int(15 * sc))
     f_hint = max(8, int(8 * sc))
 
-    # Верх: HP + Щит
+    # Верх: HP + Щит + Друзья (в коопе)
     hp_w = 120 * sc
     draw_rounded_rect(surf, pad, pad, pad + hp_w, pad + top_h, 10 * sc, fill=card_bg, outline=card_border, width=bw)
-    draw_text(surf, pad + 8 * sc, pad + 11 * sc, f"HP {hp}/{max_hp}", f_lbl, "#FFF8E7", anchor="w")
+    draw_text(surf, pad + 8 * sc, pad + 11 * sc, f"HP {p['hp']}/{p['max_hp']}", f_lbl, "#FFF8E7", anchor="w")
     draw_rect(surf, pad + 8 * sc, pad + 23 * sc, max(1.0, hp_w - 16 * sc), max(1.0, 12 * sc), fill="#4A3528")
-    hp_r = max(0.0, hp / max_hp)
+    hp_r = max(0.0, p["hp"] / max(1, p["max_hp"]))
     draw_rect(surf, pad + 8 * sc, pad + 23 * sc, (hp_w - 16 * sc) * hp_r, max(1.0, 12 * sc), fill="#7AE582" if hp_r > 0.4 else "#FF6B6B")
-    if shield_timer > 0.0:
-        draw_rounded_rect(surf, pad, pad + top_h + 5 * sc, pad + hp_w, pad + top_h + 23 * sc, 6 * sc, fill="#1D3557", outline="#4CC9F0", width=1.4)
-        draw_text(surf, pad + hp_w / 2, pad + top_h + 14 * sc, f"ЩИТ: {shield_timer:.1f}с", f_hint, "#90E0EF")
+    sub_y = pad + top_h + 5 * sc
+    if p["shield_timer"] > 0.0:
+        draw_rounded_rect(surf, pad, sub_y, pad + hp_w, sub_y + 18 * sc, 6 * sc, fill="#1D3557", outline="#4CC9F0", width=1.4)
+        draw_text(surf, pad + hp_w / 2, sub_y + 9 * sc, f"ЩИТ: {p['shield_timer']:.1f}с", f_hint, "#90E0EF")
+        sub_y += 22 * sc
+    if len(players) > 1:
+        for mate in players:
+            if mate["id"] == p["id"]:
+                continue
+            draw_rounded_rect(surf, pad, sub_y, pad + hp_w, sub_y + 17 * sc, 6 * sc, fill=card_bg, outline=mate["scarf"], width=1.2)
+            m_txt = f"{mate['name']}: {mate['hp']}" if mate["hp"] > 0 else f"{mate['name']}: {mate['down_timer']:.0f}с"
+            draw_text(surf, pad + hp_w / 2, sub_y + 8.5 * sc, m_txt, f_hint, "#FFF8E7" if mate["hp"] > 0 else "#FF6B6B")
+            sub_y += 20 * sc
 
     # Верх центр: Монеты и Счёт + Босс
     mid_w = 132 * sc
     mx1 = W / 2 - mid_w / 2
     draw_rounded_rect(surf, mx1, pad, mx1 + mid_w, pad + top_h, 10 * sc, fill=card_bg, outline=card_border, width=bw)
-    draw_text(surf, W / 2, pad + 14 * sc, f"${coins}", f_val, "#FFD166")
+    draw_text(surf, W / 2, pad + 14 * sc, f"${p['coins']}", f_val, "#FFD166")
     draw_text(surf, W / 2, pad + 32 * sc, f"Счёт: {score}", f_lbl, "#D8C3A5")
 
     if boss is not None:
@@ -1684,7 +2854,7 @@ def draw_hud(surf, W, H, sc):
         bx1, by1_b = W / 2 - bw_bar / 2, pad + top_h + 6 * sc
         bx2, by2_b = W / 2 + bw_bar / 2, by1_b + 24 * sc
         draw_rounded_rect(surf, bx1, by1_b, bx2, by2_b, 8 * sc, fill=card_bg, outline="#FF4D6D", width=bw)
-        ratio = max(0.0, boss["hp"] / boss["max_hp"])
+        ratio = max(0.0, boss["hp"] / max(1, boss["max_hp"]))
         draw_rect(surf, bx1 + 6 * sc, by1_b + 13 * sc, max(1.0, bw_bar - 12 * sc), max(1.0, 7 * sc), fill="#4A202A")
         draw_rect(surf, bx1 + 6 * sc, by1_b + 13 * sc, (bw_bar - 12 * sc) * ratio, max(1.0, 7 * sc), fill="#FF4D6D")
         draw_text(surf, W / 2, by1_b + 7 * sc, f"{boss['name']}  ({boss['hp']}/{boss['max_hp']})", f_hint, "#FFE5EC")
@@ -1719,7 +2889,7 @@ def draw_hud(surf, W, H, sc):
     draw_text(surf, (mx_b1 + mx_b2) / 2, pad + top_h / 2 - 4 * sc, "МЕНЮ", f_btn, "#4CC9F0")
     draw_text(surf, (mx_b1 + mx_b2) / 2, pad + top_h - 8 * sc, LEVELS[cur_level]["title"], f_hint, "#D8C3A5")
 
-    # Нижняя панель управления (удобна и на ПК, и на тачскрине Android)
+    # Нижняя панель управления
     bh = 48 * sc
     jh = 54 * sc
     by2 = H - pad
@@ -1738,50 +2908,51 @@ def draw_hud(surf, W, H, sc):
     jx1 = start_x
     jx2 = jx1 + jw
     jump_btn_box = (jx1, jy1, jx2, by2)
-    draw_rounded_rect(surf, jx1, jy1, jx2, by2, 14 * sc, fill="#2A9D8F" if jumps_left > 0 else "#1D6F65", outline=card_border, width=bw * 1.2)
+    draw_rounded_rect(surf, jx1, jy1, jx2, by2, 14 * sc, fill="#2A9D8F" if p["jumps_left"] > 0 else "#1D6F65", outline=card_border, width=bw * 1.2)
     j_txt = "ПРЫЖОК x2" if LEVELS[cur_level]["max_jumps"] == 2 else "ПРЫЖОК"
     draw_text(surf, (jx1 + jx2) / 2, jy1 + jh * 0.38, j_txt, f_jump, "#FFFFFF")
     draw_text(surf, (jx1 + jx2) / 2, jy1 + jh * 0.74, "[SPACE / W]", f_hint, "#E0FBFC")
 
-    w = WEAPONS[cur_w]
+    w_def = WEAPONS[p["cur_w"]]
+    wp = p["weapons"][p["cur_w"]]
     wx1 = jx2 + gap
     wx2 = wx1 + ww
     switch_btn_box = (wx1, by1, wx2, by2)
     draw_rounded_rect(surf, wx1, by1, wx2, by2, 12 * sc, fill="#3D2B1F", outline="#4CC9F0", width=bw)
-    draw_text(surf, (wx1 + wx2) / 2, by1 + 16 * sc, w["short"], f_btn, "#4CC9F0")
+    draw_text(surf, (wx1 + wx2) / 2, by1 + 16 * sc, w_def["short"], f_btn, "#4CC9F0")
     draw_text(surf, (wx1 + wx2) / 2, by1 + 34 * sc, "[Q / 1-4]", f_hint, "#D8C3A5")
 
     rx1 = wx2 + gap
     rx2 = rx1 + rw
     reload_btn_box = (rx1, by1, rx2, by2)
     draw_rounded_rect(surf, rx1, by1, rx2, by2, 12 * sc, fill=card_bg, outline=card_border, width=bw)
-    if reloading:
+    if p["reloading"]:
         draw_text(surf, (rx1 + rx2) / 2, by1 + 14 * sc, "ЗАРЯД...", f_lbl, "#FFD166")
         draw_rect(surf, rx1 + 10 * sc, by1 + 27 * sc, max(1.0, rw - 20 * sc), max(1.0, 10 * sc), fill="#4A3528")
-        draw_rect(surf, rx1 + 10 * sc, by1 + 27 * sc, (rw - 20 * sc) * reload_progress, max(1.0, 10 * sc), fill="#FFD166")
-    elif w["cd_left"] > 0.0 and w["cooldown"] > 0.0:
-        cd_ratio = max(0.0, min(1.0, 1.0 - w["cd_left"] / w["cooldown"]))
-        draw_text(surf, (rx1 + rx2) / 2, by1 + 14 * sc, f"КД {w['cd_left']:.1f}с", f_lbl, "#FFD166")
+        draw_rect(surf, rx1 + 10 * sc, by1 + 27 * sc, (rw - 20 * sc) * p["reload_prog"], max(1.0, 10 * sc), fill="#FFD166")
+    elif wp["cd_left"] > 0.0 and w_def["cooldown"] > 0.0:
+        cd_ratio = max(0.0, min(1.0, 1.0 - wp["cd_left"] / w_def["cooldown"]))
+        draw_text(surf, (rx1 + rx2) / 2, by1 + 14 * sc, f"КД {wp['cd_left']:.1f}с", f_lbl, "#FFD166")
         draw_rect(surf, rx1 + 10 * sc, by1 + 27 * sc, max(1.0, rw - 20 * sc), max(1.0, 10 * sc), fill="#4A3528")
         draw_rect(surf, rx1 + 10 * sc, by1 + 27 * sc, (rw - 20 * sc) * cd_ratio, max(1.0, 10 * sc), fill="#4CC9F0")
     else:
-        draw_text(surf, (rx1 + rx2) / 2, by1 + 17 * sc, f"{w['ammo']}/{w['max_ammo']}", f_val, "#FFF8E7" if w["ammo"] > 1 else "#FF6B6B")
+        draw_text(surf, (rx1 + rx2) / 2, by1 + 17 * sc, f"{wp['ammo']}/{w_def['max_ammo']}", f_val, "#FFF8E7" if wp["ammo"] > 1 else "#FF6B6B")
         draw_text(surf, (rx1 + rx2) / 2, by1 + 35 * sc, "[R] ПЕРЕЗАРЯД.", f_hint, "#D8C3A5")
 
     lvl = LEVELS[cur_level]
     ax1 = rx2 + gap
     ax2 = ax1 + aw
     ability_btn_box = (ax1, by1, ax2, by2)
-    ab_ready = (ability_cd_left <= 0.0)
+    ab_ready = (p["ability_cd"] <= 0.0)
     ab_fill = "#7B2CBF" if ab_ready else card_bg
-    ab_out = "#7AE582" if ability_active > 0.0 else ("#FFD166" if ab_ready else "#5C4033")
+    ab_out = "#7AE582" if p["ability_active"] > 0.0 else ("#FFD166" if ab_ready else "#5C4033")
     draw_rounded_rect(surf, ax1, by1, ax2, by2, 12 * sc, fill=ab_fill, outline=ab_out, width=bw)
-    if ability_active > 0.0:
-        draw_text(surf, (ax1 + ax2) / 2, by1 + 16 * sc, f"АКТ {ability_active:.1f}с", f_btn, "#7AE582")
+    if p["ability_active"] > 0.0:
+        draw_text(surf, (ax1 + ax2) / 2, by1 + 16 * sc, f"АКТ {p['ability_active']:.1f}с", f_btn, "#7AE582")
         draw_text(surf, (ax1 + ax2) / 2, by1 + 34 * sc, lvl["ability_name"], f_hint, "#FFF8E7")
     elif not ab_ready:
-        ab_ratio = max(0.0, min(1.0, 1.0 - ability_cd_left / lvl["ability_cd"]))
-        draw_text(surf, (ax1 + ax2) / 2, by1 + 14 * sc, f"КД {ability_cd_left:.1f}с", f_lbl, "#FFD166")
+        ab_ratio = max(0.0, min(1.0, 1.0 - p["ability_cd"] / lvl["ability_cd"]))
+        draw_text(surf, (ax1 + ax2) / 2, by1 + 14 * sc, f"КД {p['ability_cd']:.1f}с", f_lbl, "#FFD166")
         draw_rect(surf, ax1 + 10 * sc, by1 + 27 * sc, max(1.0, aw - 20 * sc), max(1.0, 10 * sc), fill="#4A3528")
         draw_rect(surf, ax1 + 10 * sc, by1 + 27 * sc, (aw - 20 * sc) * ab_ratio, max(1.0, 10 * sc), fill="#C77DFF")
     else:
@@ -1806,93 +2977,43 @@ def draw_hud(surf, W, H, sc):
 
     if game_over:
         draw_rounded_rect(surf, W / 2 - 150 * sc, H / 2 - 78 * sc, W / 2 + 150 * sc, H / 2 + 78 * sc, 16 * sc, fill=card_bg, outline="#FF6B6B", width=2.5)
-        draw_text(surf, W / 2, H / 2 - 44 * sc, "СЛОН УСТАЛ!", max(16, int(20 * sc)), "#FF6B6B")
-        draw_text(surf, W / 2, H / 2 - 12 * sc, f"Счёт: {score} | Монеты: ${coins}", f_btn, "#FFF8E7")
-        rx1, ry1, rx2, ry2 = W / 2 - 128 * sc, H / 2 + 18 * sc, W / 2 + 18 * sc, H / 2 + 54 * sc
-        restart_btn_box = (rx1, ry1, rx2, ry2)
-        draw_rounded_rect(surf, rx1, ry1, rx2, ry2, 10 * sc, fill="#2A9D8F", outline="#FFFFFF", width=1.5)
-        draw_text(surf, (rx1 + rx2) / 2, (ry1 + ry2) / 2, "ЗАНОВО [Enter]", f_btn, "#FFFFFF")
+        draw_text(surf, W / 2, H / 2 - 44 * sc, "СЛОН УСТАЛ!" if len(players) == 1 else "КОМАНДА УСТАЛА!", max(16, int(20 * sc)), "#FF6B6B")
+        draw_text(surf, W / 2, H / 2 - 12 * sc, f"Счёт: {score} | Монеты: ${p['coins']}", f_btn, "#FFF8E7")
+        if net_mode == "client":
+            restart_btn_box = (0, 0, 0, 0)
+            draw_text(surf, W / 2, H / 2 + 12 * sc, "Ждём рестарт от хоста...", f_lbl, "#D8C3A5")
+            gmx1, gmy1, gmx2, gmy2 = W / 2 - 70 * sc, H / 2 + 28 * sc, W / 2 + 70 * sc, H / 2 + 60 * sc
+            go_menu_btn_box = (gmx1, gmy1, gmx2, gmy2)
+            draw_rounded_rect(surf, gmx1, gmy1, gmx2, gmy2, 10 * sc, fill="#3D5A80", outline="#FFFFFF", width=1.5)
+            draw_text(surf, W / 2, (gmy1 + gmy2) / 2, "В МЕНЮ", f_btn, "#FFFFFF")
+        else:
+            rx1, ry1, rx2, ry2 = W / 2 - 128 * sc, H / 2 + 18 * sc, W / 2 + 18 * sc, H / 2 + 54 * sc
+            restart_btn_box = (rx1, ry1, rx2, ry2)
+            draw_rounded_rect(surf, rx1, ry1, rx2, ry2, 10 * sc, fill="#2A9D8F", outline="#FFFFFF", width=1.5)
+            draw_text(surf, (rx1 + rx2) / 2, (ry1 + ry2) / 2, "ЗАНОВО [Enter]", f_btn, "#FFFFFF")
 
-        gmx1, gmy1, gmx2, gmy2 = W / 2 + 28 * sc, H / 2 + 18 * sc, W / 2 + 128 * sc, H / 2 + 54 * sc
-        go_menu_btn_box = (gmx1, gmy1, gmx2, gmy2)
-        draw_rounded_rect(surf, gmx1, gmy1, gmx2, gmy2, 10 * sc, fill="#3D5A80", outline="#FFFFFF", width=1.5)
-        draw_text(surf, (gmx1 + gmx2) / 2, (gmy1 + gmy2) / 2, "В МЕНЮ", f_btn, "#FFFFFF")
+            gmx1, gmy1, gmx2, gmy2 = W / 2 + 28 * sc, H / 2 + 18 * sc, W / 2 + 128 * sc, H / 2 + 54 * sc
+            go_menu_btn_box = (gmx1, gmy1, gmx2, gmy2)
+            draw_rounded_rect(surf, gmx1, gmy1, gmx2, gmy2, 10 * sc, fill="#3D5A80", outline="#FFFFFF", width=1.5)
+            draw_text(surf, (gmx1 + gmx2) / 2, (gmy1 + gmy2) / 2, "В МЕНЮ", f_btn, "#FFFFFF")
 
 
-def step_game(W, H):
-    global t, score, coins, hp, invuln_timer, game_over, current_sc
-    global reloading, reload_progress, jump_y, jump_vy, jumps_left, obstacle_cd
-    global recoil, flash_timer, kills_since_boss, boss, boss_banner_timer, last_tick
-    global ability_active, ability_cd_left, shield_timer, shield_spawn_cd
-
-    now = time.monotonic()
-    dt = min(0.1, max(0.0, now - last_tick))
-    last_tick = now
-
-    cx, cy = W / 2, H / 2
-    sc = min(W / 360, H / 460)
-    current_sc = sc
-    lvl = LEVELS[cur_level]
-    esc = sc * lvl["scale"]
-    horizon_y = cy + 25 * sc
-    ele_x = min(cx - 12 * sc, W * 0.28) if W > H else cx - 12 * sc
-    ground_y = cy + 80 * sc
-    mount_cy = ground_y - 80 * esc
-
-    if menu_open:
-        t += 0.14
-        for c in clouds:
-            c["x"] -= c["v"]
-            if c["x"] < -0.2:
-                c["x"] = 1.2
-        if cur_level == "winter":
-            for sf in snowflakes:
-                sf["x"] += sf["vx"]
-                sf["y"] += sf["vy"]
-                if sf["y"] > 1.02:
-                    sf["y"] = -0.02
-                    sf["x"] = random.uniform(0.0, 1.0)
-                if sf["x"] < -0.02:
-                    sf["x"] = 1.02
+def _damage_player(p, dmg, ele_x, y_msg, sc, esc, inv_frames=25):
+    global game_over
+    if p["hp"] <= 0 or is_protected_p(p):
         return
+    p["hp"] = max(0, p["hp"] - dmg)
+    p["invuln"] = inv_frames
+    floating_texts.append({"x": ele_x, "y": y_msg, "text": f"-{dmg} HP", "color": "#FF6B6B", "life": 22})
+    if p["hp"] <= 0:
+        if len(players) > 1 and any(pl["hp"] > 0 for pl in players):
+            p["down_timer"] = 8.0
+            floating_texts.append({"x": ele_x, "y": y_msg - 20 * sc, "text": "НОКАУТ 8с!", "color": "#FFD166", "life": 26})
+        else:
+            game_over = True
 
-    if paused or shop_open or game_over:
-        return
 
-    t += 0.22
-    for wp in WEAPONS:
-        if wp["cd_left"] > 0.0:
-            wp["cd_left"] = max(0.0, wp["cd_left"] - dt)
-    if ability_active > 0.0:
-        ability_active = max(0.0, ability_active - dt)
-    if ability_cd_left > 0.0:
-        ability_cd_left = max(0.0, ability_cd_left - dt)
-    if shield_timer > 0.0:
-        shield_timer = max(0.0, shield_timer - dt)
-    if invuln_timer > 0:
-        invuln_timer -= 1
-    recoil = max(0.0, recoil - 0.8)
-    if flash_timer > 0:
-        flash_timer -= 1
-    if boss_banner_timer > 0:
-        boss_banner_timer -= 1
-
-    if jump_y > 0 or jump_vy > 0:
-        jump_y += jump_vy
-        jump_vy -= 1.05
-        if jump_y <= 0:
-            jump_y = 0.0
-            jump_vy = 0.0
-            jumps_left = lvl["max_jumps"]
-
-    if reloading:
-        w = WEAPONS[cur_w]
-        reload_progress += w["reload_spd"]
-        if reload_progress >= 1.0:
-            w["ammo"] = w["max_ammo"]
-            reloading = False
-            reload_progress = 0.0
-
+def _step_bg(dt_scroll=True):
     for c in clouds:
         c["x"] -= c["v"]
         if c["x"] < -0.2:
@@ -1906,6 +3027,8 @@ def step_game(W, H):
                 sf["x"] = random.uniform(0.0, 1.0)
             if sf["x"] < -0.02:
                 sf["x"] = 1.02
+    if not dt_scroll:
+        return
     for ac in acacias:
         ac["x"] -= 0.0028
         if ac["x"] < -0.2:
@@ -1915,6 +3038,106 @@ def step_game(W, H):
         if g["x"] < -0.05:
             g["x"] = 1.05
             g["y"] = random.uniform(0.05, 0.95)
+
+
+def step_game(W, H):
+    global t, score, game_over, current_sc, obstacle_cd
+    global kills_since_boss, boss, boss_banner_timer, last_tick, shield_spawn_cd
+
+    now = time.monotonic()
+    dt = min(0.1, max(0.0, now - last_tick))
+    last_tick = now
+
+    cx, cy = W / 2, H / 2
+    sc = min(W / 360, H / 460)
+    current_sc = sc
+    lvl = LEVELS[cur_level]
+    esc = sc * lvl["scale"]
+    horizon_y = cy + 25 * sc
+    ground_y = cy + 80 * sc
+    mount_cy = ground_y - 80 * esc
+
+    if menu_open:
+        t += 0.14
+        _step_bg(dt_scroll=False)
+        return
+
+    if net_mode == "client":
+        apply_net_state(W, H, sc)
+        if not game_over:
+            _step_bg(dt_scroll=True)
+        n_pl = len(players)
+        for idx, p in enumerate(players):
+            ex, egy = get_elephant_slot(idx, n_pl, W, H, sc)
+            bob = 0 if p["jump_y"] > 0 else math.sin(t * 2) * 6 * esc
+            ey = egy - 80 * esc + bob - p["jump_y"] * sc
+            rx = ex - 6 * esc
+            ry = ey - 46 * esc
+            p["gun_x"] = rx + 2 * sc
+            p["gun_y"] = ry - 18 * sc
+        return
+
+    if net_mode == "solo" and (paused or shop_open):
+        return
+    if game_over:
+        if net_mode == "host":
+            lan_broadcast_state(W, H, sc)
+        return
+
+    t += 0.22
+    if boss_banner_timer > 0:
+        boss_banner_timer -= 1
+
+    with net_lock:
+        active_players = list(players)
+
+    n_pl = len(active_players)
+    for idx, p in enumerate(active_players):
+        for wp in p["weapons"]:
+            if wp["cd_left"] > 0.0:
+                wp["cd_left"] = max(0.0, wp["cd_left"] - dt)
+        if p["ability_active"] > 0.0:
+            p["ability_active"] = max(0.0, p["ability_active"] - dt)
+        if p["ability_cd"] > 0.0:
+            p["ability_cd"] = max(0.0, p["ability_cd"] - dt)
+        if p["shield_timer"] > 0.0:
+            p["shield_timer"] = max(0.0, p["shield_timer"] - dt)
+        if p["invuln"] > 0:
+            p["invuln"] -= 1
+        p["recoil"] = max(0.0, p["recoil"] - 0.8)
+        if p["flash_timer"] > 0:
+            p["flash_timer"] -= 1
+
+        if p["hp"] <= 0 and n_pl > 1:
+            p["down_timer"] = max(0.0, p["down_timer"] - dt)
+            if p["down_timer"] <= 0.0:
+                p["hp"] = max(1, p["max_hp"] // 2)
+                p["invuln"] = 45
+
+        if p["jump_y"] > 0 or p["jump_vy"] > 0:
+            p["jump_y"] += p["jump_vy"]
+            p["jump_vy"] -= 1.05
+            if p["jump_y"] <= 0:
+                p["jump_y"] = 0.0
+                p["jump_vy"] = 0.0
+                p["jumps_left"] = lvl["max_jumps"]
+
+        if p["reloading"]:
+            w_def = WEAPONS[p["cur_w"]]
+            wp = p["weapons"][p["cur_w"]]
+            p["reload_prog"] += w_def["reload_spd"]
+            if p["reload_prog"] >= 1.0:
+                wp["ammo"] = w_def["max_ammo"]
+                p["reloading"] = False
+                p["reload_prog"] = 0.0
+
+        ex, egy = get_elephant_slot(idx, n_pl, W, H, sc)
+        bob = 0 if p["jump_y"] > 0 else math.sin(t * 2) * 6 * esc
+        ey = egy - 80 * esc + bob - p["jump_y"] * sc
+        p["gun_x"] = (ex - 6 * esc) + 2 * sc
+        p["gun_y"] = (ey - 46 * esc) - 18 * sc
+
+    _step_bg(dt_scroll=True)
 
     if not (boss and boss["mode"] == "ground"):
         obstacle_cd -= 1
@@ -1930,19 +3153,19 @@ def step_game(W, H):
             continue
         ox = obs["x"] * W
         if not obs["hit"] and not obs["broken"]:
-            if abs(ox - (ele_x + 20 * esc)) < obs_hit_range and jump_y < 36:
-                if armor_lvl >= 3:
-                    obs["broken"] = True
-                    floating_texts.append({"x": ox, "y": ground_y - 30 * sc, "text": "ТАРАН!", "color": "#FFD700", "life": 20})
-                else:
-                    obs["hit"] = True
-                    if not is_protected():
-                        dmg = max(8, 25 - armor_lvl * 7)
-                        hp = max(0, hp - dmg)
-                        invuln_timer = 25
-                        floating_texts.append({"x": ele_x, "y": mount_cy - 50 * esc, "text": f"-{dmg} HP", "color": "#FF6B6B", "life": 22})
-                        if hp <= 0:
-                            game_over = True
+            for idx, p in enumerate(active_players):
+                if p["hp"] <= 0:
+                    continue
+                ex, egy = get_elephant_slot(idx, n_pl, W, H, sc)
+                if abs(ox - (ex + 20 * esc)) < obs_hit_range and p["jump_y"] < 36:
+                    if p["armor_lvl"] >= 3:
+                        obs["broken"] = True
+                        floating_texts.append({"x": ox, "y": egy - 30 * sc, "text": "ТАРАН!", "color": "#FFD700", "life": 20})
+                    else:
+                        obs["hit"] = True
+                        dmg = max(8, 25 - p["armor_lvl"] * 7)
+                        _damage_player(p, dmg, ex, egy - 130 * esc, sc, esc, 25)
+                    break
 
     for b in birds:
         b["x"] -= b["v"]
@@ -1957,6 +3180,12 @@ def step_game(W, H):
         st["x"] -= st["v"]
         if st["x"] < -0.1:
             shield_targets.remove(st)
+
+    # Целевой игрок для наводки босса (ближайший живой)
+    alive_list = [(i, p) for i, p in enumerate(active_players) if p["hp"] > 0]
+    tgt_idx, tgt_p = alive_list[0] if alive_list else (0, active_players[0])
+    ele_x, ele_gy = get_elephant_slot(tgt_idx, n_pl, W, H, sc)
+    tgt_mount_cy = ele_gy - 80 * esc
 
     # === ЛОГИКА БОССА ===
     if boss is not None:
@@ -1980,16 +3209,17 @@ def step_game(W, H):
                 boss["x"] -= 0.023
                 low_y = (ground_y - 28 * sc) / max(1.0, horizon_y)
                 boss["y"] += (low_y - boss["y"]) * 0.2
-                bx, by = boss["x"] * W, boss["y"] * horizon_y
-                if not boss["charge_hit"] and abs(bx - (ele_x + 15 * esc)) < 58 * sc and jump_y < 40:
-                    boss["charge_hit"] = True
-                    if not is_protected():
-                        dmg = max(10, 24 - armor_lvl * 5)
-                        hp = max(0, hp - dmg)
-                        invuln_timer = 28
-                        floating_texts.append({"x": ele_x, "y": mount_cy - 55 * esc, "text": f"-{dmg} HP", "color": "#FF6B6B", "life": 24})
-                        if hp <= 0:
-                            game_over = True
+                bx = boss["x"] * W
+                if not boss["charge_hit"]:
+                    for idx, p in enumerate(active_players):
+                        if p["hp"] <= 0:
+                            continue
+                        ex, egy = get_elephant_slot(idx, n_pl, W, H, sc)
+                        if abs(bx - (ex + 15 * esc)) < 58 * sc and p["jump_y"] < 40:
+                            boss["charge_hit"] = True
+                            dmg = max(10, 24 - p["armor_lvl"] * 5)
+                            _damage_player(p, dmg, ex, egy - 135 * esc, sc, esc, 28)
+                            break
                 if boss["x"] <= 0.10:
                     boss["state"] = "return"
             elif boss["state"] == "return":
@@ -2005,7 +3235,7 @@ def step_game(W, H):
                 boss["burst_cd"] -= 1
                 if boss["burst_cd"] <= 0 and boss["burst_left"] > 0:
                     bx, by = boss["x"] * W, boss["y"] * horizon_y
-                    tx, ty = ele_x + 15 * sc, ground_y - 28 * sc
+                    tx, ty = ele_x + 15 * sc, ele_gy - 28 * sc
                     ang = math.atan2(ty - by, tx - bx)
                     spd = (11.5 + boss["tier"] * 0.8) * sc
                     boss_projectiles.append({
@@ -2050,7 +3280,7 @@ def step_game(W, H):
                         boss["attacks_done"] += 1
                         boss["attack_cd"] = max(42, 60 - boss["tier"] * 4)
                     else:
-                        tx, ty = ele_x + 15 * sc, mount_cy - 8 * sc
+                        tx, ty = ele_x + 15 * sc, tgt_mount_cy - 8 * sc
                         ang = math.atan2(ty - by, tx - bx)
                         spd = (11.0 if boss["kind"] == "condor" else 9.5 + boss["tier"] * 0.8) * sc
                         offsets = (-0.12, 0.0, 0.12) if boss["kind"] == "snow_owl" else (-0.08, 0.06)
@@ -2147,15 +3377,16 @@ def step_game(W, H):
                 if random.random() < 0.6:
                     dust_particles.append({"x": boss["x"] * W + 30 * sc, "y": ground_y, "r": random.uniform(5, 11) * sc, "life": 12})
                 hx = boss["x"] * W
-                if not boss["charge_hit"] and abs(hx - (ele_x + 15 * esc)) < 68 * sc and jump_y < 42:
-                    boss["charge_hit"] = True
-                    if not is_protected():
-                        dmg = max(10, 28 - armor_lvl * 5)
-                        hp = max(0, hp - dmg)
-                        invuln_timer = 28
-                        floating_texts.append({"x": ele_x, "y": mount_cy - 55 * esc, "text": f"-{dmg} HP", "color": "#FF6B6B", "life": 24})
-                        if hp <= 0:
-                            game_over = True
+                if not boss["charge_hit"]:
+                    for idx, p in enumerate(active_players):
+                        if p["hp"] <= 0:
+                            continue
+                        ex, egy = get_elephant_slot(idx, n_pl, W, H, sc)
+                        if abs(hx - (ex + 15 * esc)) < 68 * sc and p["jump_y"] < 42:
+                            boss["charge_hit"] = True
+                            dmg = max(10, 28 - p["armor_lvl"] * 5)
+                            _damage_player(p, dmg, ex, egy - 135 * esc, sc, esc, 28)
+                            break
                 if boss["x"] <= 0.14:
                     boss["state"] = "retreat"
             elif boss["state"] == "retreat":
@@ -2166,7 +3397,6 @@ def step_game(W, H):
                     boss["attack_cd"] = 45
 
     # Снаряды босса
-    ele_hit_y = mount_cy - jump_y * sc
     for bp in boss_projectiles[:]:
         bp["x"] += bp["vx"]
         bp["y"] += bp["vy"]
@@ -2190,21 +3420,23 @@ def step_game(W, H):
             boss_projectiles.remove(bp)
             continue
         is_ground_proj = bp["kind"] in ("boulder", "snowball", "rock_shot", "shockwave")
-        hit_ele = (
-            abs(bp["x"] - (ele_x + 10 * esc)) < 48 * esc
-            and abs(bp["y"] - ele_hit_y) < (34 * esc if is_ground_proj else 42 * esc)
-        )
-        if hit_ele:
-            boss_projectiles.remove(bp)
-            if not is_protected():
-                dmg = max(8, 20 - armor_lvl * 4)
-                hp = max(0, hp - dmg)
-                invuln_timer = 25
-                floating_texts.append({"x": ele_x, "y": ele_hit_y - 45 * sc, "text": f"-{dmg} HP", "color": "#FF6B6B", "life": 22})
-                if hp <= 0:
-                    game_over = True
+        for idx, p in enumerate(active_players):
+            if p["hp"] <= 0:
+                continue
+            ex, egy = get_elephant_slot(idx, n_pl, W, H, sc)
+            e_hit_y = (egy - 80 * esc) - p["jump_y"] * sc
+            hit_ele = (
+                abs(bp["x"] - (ex + 10 * esc)) < 48 * esc
+                and abs(bp["y"] - e_hit_y) < (34 * esc if is_ground_proj else 42 * esc)
+            )
+            if hit_ele:
+                boss_projectiles.remove(bp)
+                dmg = max(8, 20 - p["armor_lvl"] * 4)
+                _damage_player(p, dmg, ex, e_hit_y - 45 * sc, sc, esc, 25)
+                break
 
     # Снаряды игрока
+    p_by_id = {p["id"]: p for p in active_players}
     for pr in projectiles[:]:
         pr["x"] += pr["vx"]
         pr["y"] += pr["vy"]
@@ -2213,13 +3445,14 @@ def step_game(W, H):
             projectiles.remove(pr)
             continue
 
+        owner_p = p_by_id.get(pr.get("owner", 0), active_players[0])
         hit = False
         for b in birds:
             bx, by = b["x"] * W, b["y"] * horizon_y
             if math.hypot(pr["x"] - bx, pr["y"] - by) < 24 * b["s"] * sc:
                 reward = 5 if b["gold"] else 1
                 score += reward
-                coins += reward
+                owner_p["coins"] += reward
                 if boss is None:
                     kills_since_boss += 1
                 floating_texts.append({"x": bx, "y": by - 10 * sc, "text": f"+${reward}", "color": "#FFD700" if b["gold"] else "#FFFFFF", "life": 20})
@@ -2239,7 +3472,7 @@ def step_game(W, H):
                 sx = st["x"] * W
                 sy = st["y"] * horizon_y + math.sin(t * 1.4 + st["p"]) * 8 * sc
                 if math.hypot(pr["x"] - sx, pr["y"] - sy) < 26 * sc:
-                    shield_timer = 5.0
+                    owner_p["shield_timer"] = 5.0
                     shield_targets.remove(st)
                     floating_texts.append({"x": sx, "y": sy - 12 * sc, "text": "ЩИТ 5с!", "color": "#4CC9F0", "life": 28})
                     for _ in range(10):
@@ -2301,6 +3534,9 @@ def step_game(W, H):
         if ft["life"] <= 0:
             floating_texts.remove(ft)
 
+    if net_mode == "host":
+        lan_broadcast_state(W, H, sc)
+
 
 def render_frame(surf):
     W, H = surf["w"], surf["h"]
@@ -2348,7 +3584,16 @@ def render_frame(surf):
     for obs in obstacles:
         draw_obstacle(surf, obs["x"] * W, ground_y, obs, sc)
 
-    draw_elephant(surf, ele_x, ground_y, t, sc)
+    with net_lock:
+        draw_list = list(players)
+    n_pl = len(draw_list)
+    slots = []
+    for idx, pl in enumerate(draw_list):
+        ex, egy = get_elephant_slot(idx, n_pl, W, H, sc)
+        slots.append((egy, pl, ex))
+    slots.sort(key=lambda item: item[0])
+    for egy, pl, ex in slots:
+        draw_elephant(surf, ex, egy, t, sc, pl, show_label=(n_pl > 1))
 
     for b in birds:
         draw_bird(surf, b["x"] * W, b["y"] * horizon_y, b, sc)
@@ -2403,16 +3648,25 @@ _RU_KEY_MAP = {
     "у": "e", "и": "b", "ь": "m", "з": "p",
 }
 _SPECIAL_KEYS = {
+    8: "backspace",
     9: "tab",
     13: "enter",
     27: "escape",
     32: "spacebar",
+    46: ".",
+    266: ".",
     271: "enter",
     273: "up",
     257: "1",
     258: "2",
     259: "3",
     260: "4",
+    256: "0",
+    261: "5",
+    262: "6",
+    263: "7",
+    264: "8",
+    265: "9",
 }
 
 
@@ -2479,6 +3733,9 @@ class ElephantSavannaApp(App):
     def on_resume(self):
         global last_tick
         last_tick = time.monotonic()
+
+    def on_stop(self):
+        lan_stop()
 
 
 def main():
