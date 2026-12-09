@@ -41,7 +41,7 @@ jobs:
       - name: Install Buildozer and Cython
         run: |
           pip install --upgrade pip
-          pip install git+https://github.com/kivy/buildozer.git cython==0.29.36
+          pip install git+https://github.com/kivy/buildozer.git "cython==0.29.36" "setuptools<70.0.0"
 
       - name: Configure Buildozer SDK/NDK and skip RC build-tools
         run: |
@@ -54,6 +54,7 @@ jobs:
           import os, re, buildozer.targets.android as a
           sdk = os.environ.get("ANDROID_SDK_ROOT") or os.environ["ANDROID_HOME"]
           s = open("buildozer.spec").read()
+          s = s.replace("requirements = python3,pygame", "requirements = python3,kivy")
           extra = f"[app]\nandroid.skip_update = True\nandroid.sdk_path = {sdk}\nandroid.ndk_path = {sdk}/ndk/25.1.8937393\n"
           if "p4a.branch" not in s:
               extra += "p4a.branch = release-2024.01.21\n"
@@ -74,6 +75,12 @@ jobs:
       - name: Build APK with Buildozer
         run: |
           yes | buildozer -v android debug
+
+      - name: Print build failure details
+        if: failure()
+        run: |
+          echo "=== Recent build logs ==="
+          find .buildozer -name "*.log" -type f 2>/dev/null | head -n 5 | xargs -r tail -n 80
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
