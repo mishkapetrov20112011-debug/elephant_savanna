@@ -9,7 +9,7 @@ source.include_exts = py,png,jpg,kv,atlas,ttf
 
 version = 1.0
 
-requirements = python3,pygame
+requirements = python3,kivy
 
 orientation = landscape
 fullscreen = 1
@@ -22,6 +22,7 @@ android.accept_sdk_license = True
 android.archs = arm64-v8a, armeabi-v7a
 
 p4a.bootstrap = sdl2
+p4a.branch = release-2024.01.21
 
 [buildozer]
 

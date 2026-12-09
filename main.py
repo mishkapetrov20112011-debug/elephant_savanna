@@ -2,7 +2,21 @@ import math
 import os
 import random
 import time
-import pygame
+
+IS_ANDROID = "ANDROID_ARGUMENT" in os.environ
+
+from kivy.config import Config
+if not IS_ANDROID:
+    Config.set("graphics", "width", "1024")
+    Config.set("graphics", "height", "640")
+    Config.set("input", "mouse", "mouse,multitouch_on_demand")
+
+from kivy.app import App
+from kivy.clock import Clock
+from kivy.core.text import Label as CoreLabel
+from kivy.core.window import Window
+from kivy.graphics import Color, Ellipse, Line, Quad, Rectangle, RoundedRectangle, Triangle
+from kivy.uix.widget import Widget
 
 # === ОРУЖИЕ ===
 WEAPONS = [
@@ -134,9 +148,7 @@ LEVEL_BOSSES = {
 }
 
 # === СОСТОЯНИЕ ИГРЫ ===
-IS_ANDROID = "ANDROID_ARGUMENT" in os.environ
 win_w, win_h = 1024, 640
-screen = None
 
 cur_level = "savanna"
 menu_open = True
@@ -274,35 +286,27 @@ boss = None
 boss_banner = ""
 boss_banner_timer = 0
 
-# Кэш цветов и шрифтов для Pygame
+# Кэш цветов и текстур текста для Kivy
 _color_cache = {}
-_font_cache = {}
+_text_cache = {}
 
 
 def C(col):
     if isinstance(col, tuple):
-        return col
+        if len(col) == 4:
+            return col
+        return (col[0] / 255.0, col[1] / 255.0, col[2] / 255.0, 1.0)
     res = _color_cache.get(col)
     if res is None:
-        c = pygame.Color(col)
-        res = (c.r, c.g, c.b)
+        hx = col.lstrip("#")
+        if len(hx) == 6:
+            res = (int(hx[0:2], 16) / 255.0, int(hx[2:4], 16) / 255.0, int(hx[4:6], 16) / 255.0, 1.0)
+        elif len(hx) == 8:
+            res = (int(hx[0:2], 16) / 255.0, int(hx[2:4], 16) / 255.0, int(hx[4:6], 16) / 255.0, int(hx[6:8], 16) / 255.0)
+        else:
+            res = (1.0, 1.0, 1.0, 1.0)
         _color_cache[col] = res
     return res
-
-
-def get_font(px_size, bold=True):
-    sz = max(9, int(abs(px_size)))
-    key = (sz, bold)
-    f = _font_cache.get(key)
-    if f is None:
-        if not IS_ANDROID:
-            cand = pygame.font.SysFont("dejavusans,arial,freesans,sans", sz, bold=bold)
-            if cand.metrics("Д")[0] is not None:
-                f = cand
-        if f is None:
-            f = pygame.font.Font(None, max(11, int(sz * 1.25)))
-        _font_cache[key] = f
-    return f
 
 
 def is_protected():
@@ -697,147 +701,284 @@ def handle_key_down(key):
     global paused, shop_open, menu_open, game_over
 
     if menu_open:
-        if key == pygame.K_1:
+        if key == "1":
             select_level(LEVEL_ORDER[0])
-        elif key == pygame.K_2:
+            return True
+        elif key == "2":
             select_level(LEVEL_ORDER[1])
-        elif key == pygame.K_3:
+            return True
+        elif key == "3":
             select_level(LEVEL_ORDER[2])
-        return
+            return True
+        return False
 
     if game_over:
-        if key in (pygame.K_RETURN, pygame.K_SPACE):
+        if key in ("enter", "numpadenter", "spacebar"):
             reset_game()
-        elif key == pygame.K_ESCAPE:
+            return True
+        elif key == "escape":
             game_over = False
             menu_open = True
-        return
+            return True
+        return False
 
-    if key == pygame.K_ESCAPE:
+    if key == "escape":
         if shop_open:
             shop_open = False
         else:
             paused = not paused
-        return
+        return True
 
-    if key in (pygame.K_b, pygame.K_m, pygame.K_e):
+    if key in ("b", "m", "e"):
         if not paused:
             shop_open = not shop_open
-        return
+        return True
 
-    if key == pygame.K_p:
+    if key == "p":
         if not shop_open:
             paused = not paused
-        return
+        return True
 
     if shop_open or paused:
-        return
+        return False
 
-    if key in (pygame.K_SPACE, pygame.K_w, pygame.K_UP):
+    if key in ("spacebar", "w", "up"):
         do_jump()
-    elif key == pygame.K_f:
+        return True
+    elif key == "f":
         use_ability()
-    elif key == pygame.K_r:
+        return True
+    elif key == "r":
         start_reload()
-    elif key in (pygame.K_q, pygame.K_TAB):
+        return True
+    elif key in ("q", "tab"):
         cycle_weapon()
-    elif key == pygame.K_1:
+        return True
+    elif key == "1":
         select_weapon(0)
-    elif key == pygame.K_2:
+        return True
+    elif key == "2":
         select_weapon(1)
-    elif key == pygame.K_3:
+        return True
+    elif key == "3":
         select_weapon(2)
-    elif key == pygame.K_4:
+        return True
+    elif key == "4":
         select_weapon(3)
+        return True
+    return False
 
 
-# === ПРИМИТИВЫ РИСОВАНИЯ PYGAME ===
+# === ПРИМИТИВЫ РИСОВАНИЯ KIVY ===
+def _pt_in_tri(p, a, b, c):
+    px, py = p
+    ax, ay = a
+    bx, by = b
+    cx, cy = c
+    d1 = (px - bx) * (ay - by) - (ax - bx) * (py - by)
+    d2 = (px - cx) * (by - cy) - (bx - cx) * (py - cy)
+    d3 = (px - ax) * (cy - ay) - (cx - ax) * (py - ay)
+    has_neg = (d1 < -1e-6) or (d2 < -1e-6) or (d3 < -1e-6)
+    has_pos = (d1 > 1e-6) or (d2 > 1e-6) or (d3 > 1e-6)
+    return not (has_neg and has_pos)
+
+
+def _triangulate_poly(pts):
+    n = len(pts)
+    if n < 3:
+        return []
+    if n == 3:
+        return [pts]
+    v = list(pts)
+    if len(v) > 3 and abs(v[0][0] - v[-1][0]) < 1e-6 and abs(v[0][1] - v[-1][1]) < 1e-6:
+        v.pop()
+    if len(v) < 3:
+        return []
+    area2 = 0.0
+    for i in range(len(v)):
+        x1, y1 = v[i]
+        x2, y2 = v[(i + 1) % len(v)]
+        area2 += x1 * y2 - x2 * y1
+    if area2 < 0:
+        v.reverse()
+    tris = []
+    guard = len(v) * len(v) + 10
+    i = 0
+    while len(v) > 3 and guard > 0:
+        guard -= 1
+        m = len(v)
+        a = v[(i - 1) % m]
+        b = v[i % m]
+        c = v[(i + 1) % m]
+        cross = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
+        if cross > 1e-6:
+            ear = True
+            for j in range(m):
+                if j in ((i - 1) % m, i % m, (i + 1) % m):
+                    continue
+                if _pt_in_tri(v[j], a, b, c):
+                    ear = False
+                    break
+            if ear:
+                tris.append((a, b, c))
+                v.pop(i % m)
+                i = i % max(1, len(v))
+                continue
+        i = (i + 1) % m
+    if len(v) == 3:
+        tris.append((v[0], v[1], v[2]))
+    elif len(v) > 3:
+        for k in range(1, len(v) - 1):
+            tris.append((v[0], v[k], v[k + 1]))
+    return tris
+
+
 def draw_text(surf, x, y, text, px_size, color, anchor="center", bold=True):
-    f = get_font(px_size, bold=bold)
-    img = f.render(str(text), True, C(color))
-    if anchor == "w":
-        rect = img.get_rect(midleft=(int(x), int(y)))
-    else:
-        rect = img.get_rect(center=(int(x), int(y)))
-    surf.blit(img, rect)
+    s = str(text)
+    sz = max(9, int(abs(px_size)))
+    key = (s, sz, bold)
+    entry = _text_cache.get(key)
+    if entry is None:
+        if len(_text_cache) > 500:
+            _text_cache.clear()
+        lbl = CoreLabel(text=s, font_size=sz, bold=bold, color=(1, 1, 1, 1))
+        lbl.refresh()
+        tex = lbl.texture
+        entry = (tex, tex.size[0], tex.size[1])
+        _text_cache[key] = entry
+    tex, tw, th = entry
+    H = surf["h"]
+    rx = x if anchor == "w" else (x - tw / 2.0)
+    ry = H - y - th / 2.0
+    Color(*C(color))
+    Rectangle(texture=tex, pos=(rx, ry), size=(tw, th))
+
+
+def draw_rect(surf, x, y, w, h, fill=None, outline=None, width=1.5):
+    if w <= 0 or h <= 0:
+        return
+    H = surf["h"]
+    ky_bot = H - (y + h)
+    if fill is not None:
+        Color(*C(fill))
+        Rectangle(pos=(x, ky_bot), size=(w, h))
+    if outline is not None:
+        Color(*C(outline))
+        Line(rectangle=(x, ky_bot, w, h), width=max(0.8, width * 0.55))
+
+
+def draw_line_seg(surf, x1, y1, x2, y2, width, color):
+    H = surf["h"]
+    Color(*C(color))
+    Line(points=[x1, H - y1, x2, H - y2], width=max(0.8, width * 0.55), cap="round")
 
 
 def draw_rounded_rect(surf, x1, y1, x2, y2, r, fill=None, outline=None, width=2):
-    ix1, iy1 = int(round(x1)), int(round(y1))
-    iw = max(1, int(round(x2 - x1)))
-    ih = max(1, int(round(y2 - y1)))
-    rect = pygame.Rect(ix1, iy1, iw, ih)
-    rad = max(0, min(int(round(r)), iw // 2, ih // 2))
+    H = surf["h"]
+    w = max(1.0, x2 - x1)
+    h = max(1.0, y2 - y1)
+    rad = max(0.0, min(float(r), w / 2.0, h / 2.0))
+    ky_bot = H - y2
     if fill is not None:
-        pygame.draw.rect(surf, C(fill), rect, border_radius=rad)
+        Color(*C(fill))
+        RoundedRectangle(pos=(x1, ky_bot), size=(w, h), radius=[rad])
     if outline is not None:
-        pygame.draw.rect(surf, C(outline), rect, width=max(1, int(round(width))), border_radius=rad)
+        Color(*C(outline))
+        Line(rounded_rectangle=(x1, ky_bot, w, h, rad), width=max(0.8, width * 0.55))
 
 
 def draw_oval(surf, x1, y1, x2, y2, fill=None, outline=None, width=1.5):
-    ix1, iy1 = int(round(x1)), int(round(y1))
-    iw = max(1, int(round(x2 - x1)))
-    ih = max(1, int(round(y2 - y1)))
-    rect = pygame.Rect(ix1, iy1, iw, ih)
+    H = surf["h"]
+    w = max(1.0, x2 - x1)
+    h = max(1.0, y2 - y1)
+    ky_bot = H - y2
     if fill is not None:
-        pygame.draw.ellipse(surf, C(fill), rect)
+        Color(*C(fill))
+        Ellipse(pos=(x1, ky_bot), size=(w, h))
     if outline is not None:
-        pygame.draw.ellipse(surf, C(outline), rect, max(1, int(round(width))))
+        Color(*C(outline))
+        Line(ellipse=(x1, ky_bot, w, h), width=max(0.8, width * 0.55))
 
 
 def draw_dashed_oval(surf, x1, y1, x2, y2, color, width=2, segments=20):
-    cx_e = (x1 + x2) / 2
-    cy_e = (y1 + y2) / 2
-    rx = max(1.0, (x2 - x1) / 2)
-    ry = max(1.0, (y2 - y1) / 2)
-    col = C(color)
-    w = max(1, int(round(width)))
+    H = surf["h"]
+    cx_e = (x1 + x2) / 2.0
+    cy_e = (y1 + y2) / 2.0
+    rx = max(1.0, (x2 - x1) / 2.0)
+    ry = max(1.0, (y2 - y1) / 2.0)
+    Color(*C(color))
+    lw = max(0.8, width * 0.55)
     for i in range(0, segments, 2):
         a1 = 2 * math.pi * i / segments
         a2 = 2 * math.pi * (i + 1) / segments
-        p1 = (int(cx_e + rx * math.cos(a1)), int(cy_e + ry * math.sin(a1)))
-        p2 = (int(cx_e + rx * math.cos(a2)), int(cy_e + ry * math.sin(a2)))
-        pygame.draw.line(surf, col, p1, p2, w)
+        p1x, p1y = cx_e + rx * math.cos(a1), cy_e + ry * math.sin(a1)
+        p2x, p2y = cx_e + rx * math.cos(a2), cy_e + ry * math.sin(a2)
+        Line(points=[p1x, H - p1y, p2x, H - p2y], width=lw)
 
 
 def draw_arc_shape(surf, x1, y1, x2, y2, start_deg, extent_deg, fill=None, outline=None, width=2, stroke_only=False):
-    cx_e = (x1 + x2) / 2
-    cy_e = (y1 + y2) / 2
-    rx = max(1.0, (x2 - x1) / 2)
-    ry = max(1.0, (y2 - y1) / 2)
+    H = surf["h"]
+    cx_e = (x1 + x2) / 2.0
+    cy_e = (y1 + y2) / 2.0
+    rx = max(1.0, (x2 - x1) / 2.0)
+    ry = max(1.0, (y2 - y1) / 2.0)
     steps = max(10, int(abs(extent_deg) / 8))
-    pts = []
+    kpts = []
+    flat = []
     for i in range(steps + 1):
         ang = math.radians(start_deg + extent_deg * i / steps)
-        pts.append((cx_e + rx * math.cos(ang), cy_e - ry * math.sin(ang)))
+        px = cx_e + rx * math.cos(ang)
+        py = H - (cy_e - ry * math.sin(ang))
+        kpts.append((px, py))
+        flat.extend((px, py))
+    lw = max(0.8, width * 0.55)
     if stroke_only:
-        if outline is not None and len(pts) >= 2:
-            pygame.draw.lines(surf, C(outline), False, pts, max(1, int(round(width))))
+        if outline is not None and len(kpts) >= 2:
+            Color(*C(outline))
+            Line(points=flat, close=False, width=lw, cap="round", joint="round")
         return
-    if fill is not None and len(pts) >= 3:
-        pygame.draw.polygon(surf, C(fill), pts)
-    if outline is not None and len(pts) >= 2:
-        pygame.draw.polygon(surf, C(outline), pts, max(1, int(round(width))))
+    if fill is not None and len(kpts) >= 3:
+        Color(*C(fill))
+        p0 = kpts[0]
+        for i in range(1, len(kpts) - 1):
+            p1, p2 = kpts[i], kpts[i + 1]
+            Triangle(points=[p0[0], p0[1], p1[0], p1[1], p2[0], p2[1]])
+    if outline is not None and len(kpts) >= 2:
+        Color(*C(outline))
+        Line(points=flat, close=True, width=lw, joint="round")
 
 
 def draw_smooth_line(surf, pts, width, color):
     if len(pts) < 2:
         return
-    col = C(color)
-    w = max(1, int(round(width)))
-    r = max(1, w // 2)
-    ip = [(int(round(p[0])), int(round(p[1]))) for p in pts]
-    pygame.draw.lines(surf, col, False, ip, w)
-    for p in ip:
-        pygame.draw.circle(surf, col, p, r)
+    H = surf["h"]
+    flat = []
+    for p in pts:
+        flat.extend((p[0], H - p[1]))
+    Color(*C(color))
+    Line(points=flat, width=max(0.8, width * 0.5), cap="round", joint="round")
 
 
 def draw_poly(surf, pts, fill=None, outline=None, width=1.5):
-    ip = [(int(round(p[0])), int(round(p[1]))) for p in pts]
-    if fill is not None:
-        pygame.draw.polygon(surf, C(fill), ip)
+    if len(pts) < 2:
+        return
+    H = surf["h"]
+    kpts = [(p[0], H - p[1]) for p in pts]
+    if fill is not None and len(kpts) >= 3:
+        Color(*C(fill))
+        if len(kpts) == 3:
+            Triangle(points=[kpts[0][0], kpts[0][1], kpts[1][0], kpts[1][1], kpts[2][0], kpts[2][1]])
+        elif len(kpts) == 4:
+            Quad(points=[kpts[0][0], kpts[0][1], kpts[1][0], kpts[1][1], kpts[2][0], kpts[2][1], kpts[3][0], kpts[3][1]])
+        else:
+            for a, b, c in _triangulate_poly(kpts):
+                Triangle(points=[a[0], a[1], b[0], b[1], c[0], c[1]])
     if outline is not None:
-        pygame.draw.polygon(surf, C(outline), ip, max(1, int(round(width))))
+        flat = []
+        for x, y in kpts:
+            flat.extend((x, y))
+        Color(*C(outline))
+        Line(points=flat, close=True, width=max(0.8, width * 0.55), joint="round")
 
 
 # === ОТРИСОВКА МИРА И ПЕРСОНАЖЕЙ ===
@@ -845,7 +986,7 @@ def draw_sky(surf, W, horizon_y):
     bands = LEVELS[cur_level]["sky_bands"]
     bh = horizon_y / len(bands)
     for i, col in enumerate(bands):
-        pygame.draw.rect(surf, C(col), (0, int(i * bh), int(W), int(bh) + 3))
+        draw_rect(surf, 0, i * bh, W, bh + 3, fill=col)
 
 
 def draw_cloud(surf, x, y, s, sc):
@@ -950,18 +1091,12 @@ def draw_obstacle(surf, ox, ground_y, obs, sc):
     elif k == "snowdrift":
         draw_arc_shape(surf, ox - 28 * sc, ground_y - 32 * sc, ox + 28 * sc, ground_y + 24 * sc, 0, 180, fill="#FFFFFF", outline="#8ECAE6", width=ow)
     elif k in ("log", "frozen_log"):
-        rx = pygame.Rect(int(ox - 26 * sc), int(ground_y - 22 * sc), max(1, int(52 * sc)), max(1, int(24 * sc)))
-        pygame.draw.rect(surf, C("#6F4E37"), rx)
-        pygame.draw.rect(surf, C("#3E2723"), rx, max(1, int(ow)))
+        draw_rect(surf, ox - 26 * sc, ground_y - 22 * sc, 52 * sc, 24 * sc, fill="#6F4E37", outline="#3E2723", width=ow)
         draw_oval(surf, ox + 18 * sc, ground_y - 22 * sc, ox + 30 * sc, ground_y + 2 * sc, fill="#A47148", outline="#3E2723", width=ow)
         if k == "frozen_log":
-            fx = pygame.Rect(int(ox - 24 * sc), int(ground_y - 25 * sc), max(1, int(48 * sc)), max(1, int(8 * sc)))
-            pygame.draw.rect(surf, C("#FFFFFF"), fx)
-            pygame.draw.rect(surf, C("#90E0EF"), fx, 1)
+            draw_rect(surf, ox - 24 * sc, ground_y - 25 * sc, 48 * sc, 8 * sc, fill="#FFFFFF", outline="#90E0EF", width=1.0)
     elif k == "pine_stump":
-        rx = pygame.Rect(int(ox - 16 * sc), int(ground_y - 26 * sc), max(1, int(32 * sc)), max(1, int(29 * sc)))
-        pygame.draw.rect(surf, C("#5C4033"), rx)
-        pygame.draw.rect(surf, C("#2F1B12"), rx, max(1, int(ow)))
+        draw_rect(surf, ox - 16 * sc, ground_y - 26 * sc, 32 * sc, 29 * sc, fill="#5C4033", outline="#2F1B12", width=ow)
         draw_oval(surf, ox - 16 * sc, ground_y - 31 * sc, ox + 16 * sc, ground_y - 21 * sc, fill="#A47148", outline="#2F1B12", width=ow)
     else:
         draw_oval(surf, ox - 24 * sc, ground_y - 28 * sc, ox + 6 * sc, ground_y + 4 * sc, fill="#4A5D23", outline="#283618", width=ow)
@@ -1076,9 +1211,7 @@ def draw_boss(surf, W, horizon_y, ground_y, sc):
         for lx, off in [(-36, step), (-14, -step), (16, step), (38, -step)]:
             ry1 = hy + 10 * sc + min(0.0, off * 0.4)
             ry2 = ground_y + 4 * sc + min(0.0, off * 0.4)
-            rect = pygame.Rect(int(hx + lx * sc - 9 * sc), int(ry1), max(1, int(18 * sc)), max(1, int(ry2 - ry1)))
-            pygame.draw.rect(surf, C(dark_col), rect)
-            pygame.draw.rect(surf, C("#2B1E2E"), rect, max(1, int(ow)))
+            draw_rect(surf, hx + lx * sc - 9 * sc, ry1, 18 * sc, max(1.0, ry2 - ry1), fill=dark_col, outline="#2B1E2E", width=ow)
         draw_smooth_line(surf, [(hx + 52 * sc, hy - 4 * sc), (hx + 66 * sc, hy + 8 * sc)], max(2, 4 * sc), "#2B1E2E")
         draw_oval(surf, hx - 54 * sc, hy - 34 * sc, hx + 56 * sc, hy + 26 * sc, fill=body_col, outline="#2B1E2E", width=ow)
         draw_oval(surf, hx - 74 * sc, hy - 30 * sc, hx - 18 * sc, hy + 18 * sc, fill=body_col, outline="#2B1E2E", width=ow)
@@ -1106,9 +1239,7 @@ def draw_boss(surf, W, horizon_y, ground_y, sc):
         for lx, off in [(-22, step), (18, -step)]:
             ry1 = hy + 12 * sc + min(0.0, off * 0.4)
             ry2 = ground_y + 4 * sc + min(0.0, off * 0.4)
-            rect = pygame.Rect(int(hx + lx * sc - 12 * sc), int(ry1), max(1, int(24 * sc)), max(1, int(ry2 - ry1)))
-            pygame.draw.rect(surf, C(shade_col), rect)
-            pygame.draw.rect(surf, C("#3D5A80"), rect, max(1, int(ow)))
+            draw_rect(surf, hx + lx * sc - 12 * sc, ry1, 24 * sc, max(1.0, ry2 - ry1), fill=shade_col, outline="#3D5A80", width=ow)
         draw_oval(surf, hx - 46 * sc, hy - 40 * sc, hx + 46 * sc, hy + 24 * sc, fill=fur_col, outline="#3D5A80", width=ow)
         arm_ang = math.sin(boss["phase"] * 2.2) * 10 * sc
         draw_smooth_line(surf, [(hx - 24 * sc, hy - 18 * sc), (hx - 50 * sc, hy + 8 * sc + arm_ang)], max(4, 18 * sc), shade_col)
@@ -1245,17 +1376,17 @@ def draw_rider(surf, rx, ry, sc):
         tip1x, tip1y = gun_x + ca * (8 * sc + sh) + px, gun_y + sa * (8 * sc + sh) + py
         tip2x, tip2y = gun_x + ca * (8 * sc + sh) - px, gun_y + sa * (8 * sc + sh) - py
         draw_smooth_line(surf, [(tip1x, tip1y), (cx_b, cy_b), (tip2x, tip2y)], max(2, 3.5 * sc), "#8D5524")
-        pygame.draw.line(surf, C("#FFF8E7"), (int(tip1x), int(tip1y)), (int(tip2x), int(tip2y)), max(1, int(1.5 * sc)))
+        draw_line_seg(surf, tip1x, tip1y, tip2x, tip2y, max(1.0, 1.5 * sc), "#FFF8E7")
         w_cur = WEAPONS[cur_w]
         if w_cur["cd_left"] <= 0.0 and not reloading and w_cur["ammo"] > 0:
             ax1, ay1 = gun_x + ca * (6 * sc + sh), gun_y + sa * (6 * sc + sh)
             ax2, ay2 = gun_x + ca * (28 * sc + sh), gun_y + sa * (28 * sc + sh)
             atx, aty = gun_x + ca * (34 * sc + sh), gun_y + sa * (34 * sc + sh)
             apx, apy = -sa * 3 * sc, ca * 3 * sc
-            pygame.draw.line(surf, C("#D4A373"), (int(ax1), int(ay1)), (int(ax2), int(ay2)), max(2, int(2.2 * sc)))
+            draw_line_seg(surf, ax1, ay1, ax2, ay2, max(2.0, 2.2 * sc), "#D4A373")
             draw_poly(surf, [(ax2 + apx, ay2 + apy), (atx, aty), (ax2 - apx, ay2 - apy)], fill="#E2E8F0", outline="#343A40")
-            pygame.draw.line(surf, C("#E63946"), (int(ax1), int(ay1)), (int(ax1 - ca * 4 * sc + apx), int(ay1 - sa * 4 * sc + apy)), max(2, int(2 * sc)))
-            pygame.draw.line(surf, C("#E63946"), (int(ax1), int(ay1)), (int(ax1 - ca * 4 * sc - apx), int(ay1 - sa * 4 * sc - apy)), max(2, int(2 * sc)))
+            draw_line_seg(surf, ax1, ay1, ax1 - ca * 4 * sc + apx, ay1 - sa * 4 * sc + apy, max(2.0, 2.0 * sc), "#E63946")
+            draw_line_seg(surf, ax1, ay1, ax1 - ca * 4 * sc - apx, ay1 - sa * 4 * sc - apy, max(2.0, 2.0 * sc), "#E63946")
     else:
         bx1, by1 = gun_x + ca * (-8 * sc + sh), gun_y + sa * (-8 * sc + sh)
         bx2, by2 = gun_x + ca * (14 * sc + sh), gun_y + sa * (14 * sc + sh)
@@ -1493,8 +1624,8 @@ def draw_menu(surf, W, H, sc):
         col = "#6B4423" if lvl_id == "winter" else ("#A6A29E" if lvl_id == "mountains" else "#968D83")
         draw_oval(surf, icon_cx - 46 * ms, icon_cy - 28 * ms, icon_cx + 34 * ms, icon_cy + 22 * ms, fill=col, outline="#241812", width=1.5)
         draw_oval(surf, icon_cx + 16 * ms, icon_cy - 34 * ms, icon_cx + 56 * ms, icon_cy + 4 * ms, fill=col, outline="#241812", width=1.5)
-        pygame.draw.rect(surf, C(col), (int(icon_cx - 34 * ms), int(icon_cy + 14 * ms), max(2, int(16 * ms)), max(2, int(22 * ms))))
-        pygame.draw.rect(surf, C(col), (int(icon_cx + 10 * ms), int(icon_cy + 14 * ms), max(2, int(16 * ms)), max(2, int(22 * ms))))
+        draw_rect(surf, icon_cx - 34 * ms, icon_cy + 14 * ms, max(2.0, 16 * ms), max(2.0, 22 * ms), fill=col)
+        draw_rect(surf, icon_cx + 10 * ms, icon_cy + 14 * ms, max(2.0, 16 * ms), max(2.0, 22 * ms), fill=col)
         if lvl_id == "winter":
             draw_arc_shape(surf, icon_cx + 36 * ms, icon_cy - 22 * ms, icon_cx + 76 * ms, icon_cy + 8 * ms, 230, 130, outline="#FFFCE6", width=max(2, 4 * ms), stroke_only=True)
         elif lvl_id == "mountains":
@@ -1534,9 +1665,9 @@ def draw_hud(surf, W, H, sc):
     hp_w = 120 * sc
     draw_rounded_rect(surf, pad, pad, pad + hp_w, pad + top_h, 10 * sc, fill=card_bg, outline=card_border, width=bw)
     draw_text(surf, pad + 8 * sc, pad + 11 * sc, f"HP {hp}/{max_hp}", f_lbl, "#FFF8E7", anchor="w")
-    pygame.draw.rect(surf, C("#4A3528"), (int(pad + 8 * sc), int(pad + 23 * sc), max(1, int(hp_w - 16 * sc)), max(1, int(12 * sc))))
+    draw_rect(surf, pad + 8 * sc, pad + 23 * sc, max(1.0, hp_w - 16 * sc), max(1.0, 12 * sc), fill="#4A3528")
     hp_r = max(0.0, hp / max_hp)
-    pygame.draw.rect(surf, C("#7AE582" if hp_r > 0.4 else "#FF6B6B"), (int(pad + 8 * sc), int(pad + 23 * sc), max(0, int((hp_w - 16 * sc) * hp_r)), max(1, int(12 * sc))))
+    draw_rect(surf, pad + 8 * sc, pad + 23 * sc, (hp_w - 16 * sc) * hp_r, max(1.0, 12 * sc), fill="#7AE582" if hp_r > 0.4 else "#FF6B6B")
     if shield_timer > 0.0:
         draw_rounded_rect(surf, pad, pad + top_h + 5 * sc, pad + hp_w, pad + top_h + 23 * sc, 6 * sc, fill="#1D3557", outline="#4CC9F0", width=1.4)
         draw_text(surf, pad + hp_w / 2, pad + top_h + 14 * sc, f"ЩИТ: {shield_timer:.1f}с", f_hint, "#90E0EF")
@@ -1554,8 +1685,8 @@ def draw_hud(surf, W, H, sc):
         bx2, by2_b = W / 2 + bw_bar / 2, by1_b + 24 * sc
         draw_rounded_rect(surf, bx1, by1_b, bx2, by2_b, 8 * sc, fill=card_bg, outline="#FF4D6D", width=bw)
         ratio = max(0.0, boss["hp"] / boss["max_hp"])
-        pygame.draw.rect(surf, C("#4A202A"), (int(bx1 + 6 * sc), int(by1_b + 13 * sc), max(1, int(bw_bar - 12 * sc)), max(1, int(7 * sc))))
-        pygame.draw.rect(surf, C("#FF4D6D"), (int(bx1 + 6 * sc), int(by1_b + 13 * sc), max(0, int((bw_bar - 12 * sc) * ratio)), max(1, int(7 * sc))))
+        draw_rect(surf, bx1 + 6 * sc, by1_b + 13 * sc, max(1.0, bw_bar - 12 * sc), max(1.0, 7 * sc), fill="#4A202A")
+        draw_rect(surf, bx1 + 6 * sc, by1_b + 13 * sc, (bw_bar - 12 * sc) * ratio, max(1.0, 7 * sc), fill="#FF4D6D")
         draw_text(surf, W / 2, by1_b + 7 * sc, f"{boss['name']}  ({boss['hp']}/{boss['max_hp']})", f_hint, "#FFE5EC")
     else:
         next_name = LEVEL_BOSSES[cur_level][boss_index % 2]["short"]
@@ -1626,13 +1757,13 @@ def draw_hud(surf, W, H, sc):
     draw_rounded_rect(surf, rx1, by1, rx2, by2, 12 * sc, fill=card_bg, outline=card_border, width=bw)
     if reloading:
         draw_text(surf, (rx1 + rx2) / 2, by1 + 14 * sc, "ЗАРЯД...", f_lbl, "#FFD166")
-        pygame.draw.rect(surf, C("#4A3528"), (int(rx1 + 10 * sc), int(by1 + 27 * sc), max(1, int(rw - 20 * sc)), max(1, int(10 * sc))))
-        pygame.draw.rect(surf, C("#FFD166"), (int(rx1 + 10 * sc), int(by1 + 27 * sc), max(0, int((rw - 20 * sc) * reload_progress)), max(1, int(10 * sc))))
+        draw_rect(surf, rx1 + 10 * sc, by1 + 27 * sc, max(1.0, rw - 20 * sc), max(1.0, 10 * sc), fill="#4A3528")
+        draw_rect(surf, rx1 + 10 * sc, by1 + 27 * sc, (rw - 20 * sc) * reload_progress, max(1.0, 10 * sc), fill="#FFD166")
     elif w["cd_left"] > 0.0 and w["cooldown"] > 0.0:
         cd_ratio = max(0.0, min(1.0, 1.0 - w["cd_left"] / w["cooldown"]))
         draw_text(surf, (rx1 + rx2) / 2, by1 + 14 * sc, f"КД {w['cd_left']:.1f}с", f_lbl, "#FFD166")
-        pygame.draw.rect(surf, C("#4A3528"), (int(rx1 + 10 * sc), int(by1 + 27 * sc), max(1, int(rw - 20 * sc)), max(1, int(10 * sc))))
-        pygame.draw.rect(surf, C("#4CC9F0"), (int(rx1 + 10 * sc), int(by1 + 27 * sc), max(0, int((rw - 20 * sc) * cd_ratio)), max(1, int(10 * sc))))
+        draw_rect(surf, rx1 + 10 * sc, by1 + 27 * sc, max(1.0, rw - 20 * sc), max(1.0, 10 * sc), fill="#4A3528")
+        draw_rect(surf, rx1 + 10 * sc, by1 + 27 * sc, (rw - 20 * sc) * cd_ratio, max(1.0, 10 * sc), fill="#4CC9F0")
     else:
         draw_text(surf, (rx1 + rx2) / 2, by1 + 17 * sc, f"{w['ammo']}/{w['max_ammo']}", f_val, "#FFF8E7" if w["ammo"] > 1 else "#FF6B6B")
         draw_text(surf, (rx1 + rx2) / 2, by1 + 35 * sc, "[R] ПЕРЕЗАРЯД.", f_hint, "#D8C3A5")
@@ -1651,8 +1782,8 @@ def draw_hud(surf, W, H, sc):
     elif not ab_ready:
         ab_ratio = max(0.0, min(1.0, 1.0 - ability_cd_left / lvl["ability_cd"]))
         draw_text(surf, (ax1 + ax2) / 2, by1 + 14 * sc, f"КД {ability_cd_left:.1f}с", f_lbl, "#FFD166")
-        pygame.draw.rect(surf, C("#4A3528"), (int(ax1 + 10 * sc), int(by1 + 27 * sc), max(1, int(aw - 20 * sc)), max(1, int(10 * sc))))
-        pygame.draw.rect(surf, C("#C77DFF"), (int(ax1 + 10 * sc), int(by1 + 27 * sc), max(0, int((aw - 20 * sc) * ab_ratio)), max(1, int(10 * sc))))
+        draw_rect(surf, ax1 + 10 * sc, by1 + 27 * sc, max(1.0, aw - 20 * sc), max(1.0, 10 * sc), fill="#4A3528")
+        draw_rect(surf, ax1 + 10 * sc, by1 + 27 * sc, (aw - 20 * sc) * ab_ratio, max(1.0, 10 * sc), fill="#C77DFF")
     else:
         draw_text(surf, (ax1 + ax2) / 2, by1 + 16 * sc, lvl["ability_name"], f_btn, "#FFD166")
         draw_text(surf, (ax1 + ax2) / 2, by1 + 34 * sc, "[ПКМ / F]", f_hint, "#FFF8E7")
@@ -2172,7 +2303,7 @@ def step_game(W, H):
 
 
 def render_frame(surf):
-    W, H = surf.get_size()
+    W, H = surf["w"], surf["h"]
     if W < 50 or H < 50:
         return
 
@@ -2197,18 +2328,18 @@ def render_frame(surf):
     for ac in acacias:
         draw_tree(surf, ac["x"] * W, horizon_y + 4 * sc, ac["s"], sc)
 
-    pygame.draw.rect(surf, C(lvl["ground1"]), (0, int(horizon_y), int(W), int(H - horizon_y) + 2))
+    draw_rect(surf, 0, horizon_y, W, H - horizon_y + 2, fill=lvl["ground1"])
     hy2 = horizon_y + (H - horizon_y) * 0.45
-    pygame.draw.rect(surf, C(lvl["ground2"]), (0, int(hy2), int(W), int(H - hy2) + 2))
+    draw_rect(surf, 0, hy2, W, H - hy2 + 2, fill=lvl["ground2"])
 
     ground_h = max(1, H - horizon_y)
     for g in grass_tufts:
         gx, gy, gs = g["x"] * W, horizon_y + g["y"] * ground_h, g["s"] * sc
-        lw = max(1, int(round(2 * gs)))
-        col = C(g["color"])
-        pygame.draw.line(surf, col, (int(gx), int(gy)), (int(gx - 5 * gs), int(gy - 11 * gs)), lw)
-        pygame.draw.line(surf, col, (int(gx), int(gy)), (int(gx), int(gy - 14 * gs)), lw)
-        pygame.draw.line(surf, col, (int(gx), int(gy)), (int(gx + 6 * gs), int(gy - 10 * gs)), lw)
+        lw = max(1.0, 2.0 * gs)
+        col = g["color"]
+        draw_line_seg(surf, gx, gy, gx - 5 * gs, gy - 11 * gs, lw, col)
+        draw_line_seg(surf, gx, gy, gx, gy - 14 * gs, lw, col)
+        draw_line_seg(surf, gx, gy, gx + 6 * gs, gy - 10 * gs, lw, col)
 
     for p in dust_particles:
         r = p["r"]
@@ -2267,43 +2398,91 @@ def render_frame(surf):
     draw_hud(surf, W, H, sc)
 
 
+_RU_KEY_MAP = {
+    "ц": "w", "а": "f", "к": "r", "й": "q",
+    "у": "e", "и": "b", "ь": "m", "з": "p",
+}
+_SPECIAL_KEYS = {
+    9: "tab",
+    13: "enter",
+    27: "escape",
+    32: "spacebar",
+    271: "enter",
+    273: "up",
+    257: "1",
+    258: "2",
+    259: "3",
+    260: "4",
+}
+
+
+class GameWidget(Widget):
+    def __init__(self, **kwargs):
+        super().__init__(**kwargs)
+        Window.bind(on_key_down=self._on_key_down)
+        if not IS_ANDROID:
+            Window.bind(mouse_pos=self._on_mouse_pos)
+
+    def _on_mouse_pos(self, window, pos):
+        if self.height > 1:
+            handle_pointer_move(pos[0], self.height - pos[1])
+
+    def _on_key_down(self, window, key, scancode, codepoint, modifier):
+        kname = _SPECIAL_KEYS.get(key, "")
+        if not kname and 48 <= key <= 122:
+            kname = chr(key).lower()
+        if codepoint and codepoint.lower() in _RU_KEY_MAP:
+            kname = _RU_KEY_MAP[codepoint.lower()]
+        return handle_key_down(kname)
+
+    def on_touch_down(self, touch):
+        btn = getattr(touch, "button", None)
+        if btn == "right":
+            button = 3
+        elif btn in (None, "left"):
+            button = 1
+        else:
+            return False
+        handle_pointer_down(touch.x, self.height - touch.y, button)
+        return True
+
+    def on_touch_move(self, touch):
+        btn = getattr(touch, "button", None)
+        if btn in (None, "left"):
+            handle_pointer_move(touch.x, self.height - touch.y)
+        return True
+
+    def update(self, _dt):
+        global win_w, win_h
+        w = max(50.0, float(self.width))
+        h = max(50.0, float(self.height))
+        win_w, win_h = int(w), int(h)
+        step_game(w, h)
+        self.canvas.clear()
+        with self.canvas:
+            render_frame({"w": w, "h": h})
+
+
+class ElephantSavannaApp(App):
+    title = "Слон в саванне 2D — Оружие и Магазин"
+
+    def build(self):
+        global last_tick
+        last_tick = time.monotonic()
+        gw = GameWidget()
+        Clock.schedule_interval(gw.update, 1.0 / 33.0)
+        return gw
+
+    def on_pause(self):
+        return True
+
+    def on_resume(self):
+        global last_tick
+        last_tick = time.monotonic()
+
+
 def main():
-    global screen, win_w, win_h, last_tick
-
-    pygame.init()
-    flags = pygame.FULLSCREEN if IS_ANDROID else pygame.RESIZABLE
-    init_size = (0, 0) if IS_ANDROID else (win_w, win_h)
-    screen = pygame.display.set_mode(init_size, flags)
-    win_w, win_h = screen.get_size()
-    pygame.display.set_caption("Слон в саванне 2D — Оружие и Магазин")
-    if not IS_ANDROID:
-        pygame.mouse.set_cursor(pygame.SYSTEM_CURSOR_CROSSHAIR)
-
-    clock = pygame.time.Clock()
-    last_tick = time.monotonic()
-    running = True
-
-    while running:
-        for event in pygame.event.get():
-            if event.type == pygame.QUIT:
-                running = False
-            elif event.type == pygame.VIDEORESIZE:
-                win_w, win_h = max(640, event.w), max(420, event.h)
-                screen = pygame.display.set_mode((win_w, win_h), pygame.RESIZABLE)
-            elif event.type == pygame.MOUSEMOTION:
-                handle_pointer_move(event.pos[0], event.pos[1])
-            elif event.type == pygame.MOUSEBUTTONDOWN:
-                handle_pointer_down(event.pos[0], event.pos[1], event.button)
-            elif event.type == pygame.KEYDOWN:
-                handle_key_down(event.key)
-
-        win_w, win_h = screen.get_size()
-        step_game(win_w, win_h)
-        render_frame(screen)
-        pygame.display.flip()
-        clock.tick(33)
-
-    pygame.quit()
+    ElephantSavannaApp().run()
 
 
 if __name__ == "__main__":
