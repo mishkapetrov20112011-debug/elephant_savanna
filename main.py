@@ -47,6 +47,18 @@ WEAPONS = [
         "max_ammo": 6, "ammo": 6, "reload_spd": 0.035,
         "speed": 20.0, "gravity": 0.0, "pellets": 4, "spread": 0.16, "pierce": False,
     },
+    {
+        "id": "boomerang", "name": "Бумеранг", "short": "БУМЕР.",
+        "cost": 20, "unlocked": False, "dmg": 2, "cooldown": 0.8, "cd_left": 0.0,
+        "max_ammo": 6, "ammo": 6, "reload_spd": 0.06,
+        "speed": 16.0, "gravity": 0.0, "pellets": 1, "spread": 0.0, "pierce": True,
+    },
+    {
+        "id": "rocket", "name": "Ракетница", "short": "РАКЕТА",
+        "cost": 35, "unlocked": False, "dmg": 4, "cooldown": 1.5, "cd_left": 0.0,
+        "max_ammo": 4, "ammo": 4, "reload_spd": 0.04,
+        "speed": 14.0, "gravity": 0.08, "pellets": 1, "spread": 0.0, "pierce": False,
+    },
 ]
 
 # === УРОВНИ ===
@@ -170,6 +182,15 @@ mouse_x, mouse_y = 500.0, 260.0
 current_sc = 1.0
 t = 0.0
 last_tick = time.monotonic()
+shake_timer = 0
+shake_mag = 0.0
+explosions = []
+
+
+def trigger_shake(frames=8, mag=5.0):
+    global shake_timer, shake_mag
+    shake_timer = max(shake_timer, int(frames))
+    shake_mag = max(shake_mag, float(mag))
 
 PLAYER_COLORS = ["#C0392B", "#2A9D8F", "#3A86FF", "#F77F00"]
 TCP_PORT = 5055
@@ -223,6 +244,7 @@ def make_player(pid=0, is_host=True, team=None):
         "ability_active": 0.0,
         "ability_cd": 0.0,
         "shield_timer": 0.0,
+        "x2_timer": 0.0,
         "aim_angle": -0.35,
         "recoil": 0.0,
         "flash_timer": 0,
@@ -356,12 +378,16 @@ def make_obstacle(start_x=1.25):
     }
 
 
-def make_shield_target():
+def make_shield_target(kind=None):
+    if kind is None:
+        r = random.random()
+        kind = "shield" if r < 0.30 else ("med" if r < 0.60 else ("x2" if r < 0.85 else "bomb"))
     return {
         "x": 1.12,
         "y": random.uniform(0.24, 0.56),
         "v": 0.0046,
         "p": random.uniform(0.0, 6.28),
+        "kind": kind,
     }
 
 
@@ -890,6 +916,8 @@ def lan_broadcast_state(W, H, sc):
             "rm": room_mode,
             "dw": duel_winner,
             "sc": score,
+            "shk": shake_timer,
+            "smg": round(shake_mag, 1),
             "ksb": kills_since_boss,
             "bi": boss_index,
             "bb": boss_banner if boss_banner_timer > 0 else "",
@@ -913,6 +941,7 @@ def lan_broadcast_state(W, H, sc):
                     "aa": round(p["ability_active"], 2),
                     "ac": round(p["ability_cd"], 2),
                     "sh": round(p["shield_timer"], 2),
+                    "x2": round(p.get("x2_timer", 0.0), 1),
                     "aim": round(p["aim_angle"], 3),
                     "rec": round(p["recoil"], 1),
                     "fl": p["flash_timer"],
@@ -935,7 +964,7 @@ def lan_broadcast_state(W, H, sc):
                 for o in obstacles
             ],
             "st": [
-                [round(s["x"], 4), round(s["y"], 4), round(s["p"], 2)]
+                [round(s["x"], 4), round(s["y"], 4), round(s["p"], 2), s.get("kind", "shield")]
                 for s in shield_targets
             ],
             "bs": None if boss is None else {
@@ -946,12 +975,16 @@ def lan_broadcast_state(W, H, sc):
                 "st": boss["state"], "stt": boss["state_timer"],
             },
             "pr": [
-                [round(pr["x"] / W, 4), round(pr["y"] / H, 4), round(pr["vx"] / W, 5), round(pr["vy"] / H, 5), pr["kind"]]
+                [round(pr["x"] / W, 4), round(pr["y"] / H, 4), round(pr["vx"] / W, 5), round(pr["vy"] / H, 5), pr["kind"], round(pr.get("spin", 0.0), 2)]
                 for pr in projectiles
             ],
             "bp": [
                 [round(bp["x"] / W, 4), round(bp["y"] / H, 4), round(bp["vx"] / W, 5), round(bp["vy"] / H, 5), bp["kind"]]
                 for bp in boss_projectiles
+            ],
+            "ex": [
+                [round(e["x"] / W, 4), round(e["y"] / H, 4), round(e["r"] / sc, 1), e["color"]]
+                for e in explosions[-10:]
             ],
             "ft": [
                 [round(ft["x"] / W, 4), round(ft["y"] / H, 4), ft["text"], ft["color"]]
@@ -971,7 +1004,7 @@ def lan_broadcast_state(W, H, sc):
 
 def apply_net_state(W, H, sc):
     global pending_net_state, t, cur_level, room_mode, duel_winner, score, kills_since_boss, boss_index
-    global boss_banner, boss_banner_timer, game_over, boss
+    global boss_banner, boss_banner_timer, game_over, boss, shake_timer, shake_mag
     with net_lock:
         pkt = pending_net_state
         pending_net_state = None
@@ -982,6 +1015,10 @@ def apply_net_state(W, H, sc):
     room_mode = pkt.get("rm", room_mode)
     duel_winner = int(pkt.get("dw", -1))
     score = int(pkt.get("sc", score))
+    shk = int(pkt.get("shk", 0))
+    if shk > shake_timer:
+        shake_timer = shk
+        shake_mag = float(pkt.get("smg", 4.0))
     kills_since_boss = int(pkt.get("ksb", 0))
     boss_index = int(pkt.get("bi", 0))
     boss_banner = pkt.get("bb", "")
@@ -1008,6 +1045,7 @@ def apply_net_state(W, H, sc):
         pl["ability_active"] = float(sp["aa"])
         pl["ability_cd"] = float(sp["ac"])
         pl["shield_timer"] = float(sp["sh"])
+        pl["x2_timer"] = float(sp.get("x2", 0.0))
         pl["aim_angle"] = float(sp["aim"])
         pl["recoil"] = float(sp["rec"])
         pl["flash_timer"] = int(sp["fl"])
@@ -1035,7 +1073,7 @@ def apply_net_state(W, H, sc):
         for o in pkt.get("ob", [])
     ]
     shield_targets[:] = [
-        {"x": s[0], "y": s[1], "p": s[2]}
+        {"x": s[0], "y": s[1], "p": s[2], "kind": s[3] if len(s) > 3 else "shield"}
         for s in pkt.get("st", [])
     ]
     bs = pkt.get("bs")
@@ -1049,12 +1087,16 @@ def apply_net_state(W, H, sc):
             "state": bs["st"], "state_timer": bs["stt"],
         }
     projectiles[:] = [
-        {"x": p[0] * W, "y": p[1] * H, "vx": p[2] * W, "vy": p[3] * H, "kind": p[4]}
+        {"x": p[0] * W, "y": p[1] * H, "vx": p[2] * W, "vy": p[3] * H, "kind": p[4], "spin": p[5] if len(p) > 5 else 0.0}
         for p in pkt.get("pr", [])
     ]
     boss_projectiles[:] = [
         {"x": p[0] * W, "y": p[1] * H, "vx": p[2] * W, "vy": p[3] * H, "kind": p[4]}
         for p in pkt.get("bp", [])
+    ]
+    explosions[:] = [
+        {"x": e[0] * W, "y": e[1] * H, "r": e[2] * sc, "max_r": e[2] * sc, "color": e[3], "life": 4}
+        for e in pkt.get("ex", [])
     ]
     floating_texts[:] = [
         {"x": ft[0] * W, "y": ft[1] * H, "text": ft[2], "color": ft[3], "life": 10}
@@ -1091,6 +1133,7 @@ def _reset_player_stats(p):
     p["ability_active"] = 0.0
     p["ability_cd"] = 0.0
     p["shield_timer"] = 0.0
+    p["x2_timer"] = 0.0
     p["recoil"] = 0.0
     p["flash_timer"] = 0
     p["down_timer"] = 0.0
@@ -1180,6 +1223,7 @@ def reset_game(keep_players=False):
     feathers.clear()
     dust_particles.clear()
     floating_texts.clear()
+    explosions.clear()
 
 
 def select_level(level_id):
@@ -1330,6 +1374,8 @@ def use_ability_p(p):
         floating_texts.append({"x": ele_x, "y": mount_cy - 65 * esc, "text": "СПРЯТАЛСЯ 5с!", "color": "#FFD166", "life": 28})
     elif cur_level == "winter":
         boss_projectiles.clear()
+        trigger_shake(10, 6.0)
+        explosions.append({"x": ele_x + 25 * esc, "y": mount_cy, "r": 18 * current_sc, "max_r": 130 * current_sc, "color": "#90E0EF", "life": 14})
         if room_mode == "duel" and net_mode != "solo":
             projectiles[:] = [pr for pr in projectiles if pr.get("team") == p.get("team")]
             for i_e, en in enumerate(players):
@@ -1403,13 +1449,20 @@ def shoot_angle_p(p, angle):
             "hit_boss": False,
             "owner": p["id"],
             "team": p.get("team", 0),
+            "age": 0,
+            "ret": False,
+            "spin": 0.0,
         })
 
     wp["ammo"] -= 1
     wp["cd_left"] = w_def["cooldown"]
-    p["recoil"] = 7.0
-    if w_def["id"] in ("rifle", "shotgun"):
+    p["recoil"] = 9.0 if w_def["id"] in ("shotgun", "rocket") else 7.0
+    if w_def["id"] in ("rifle", "shotgun", "rocket"):
         p["flash_timer"] = 3
+    if w_def["id"] == "shotgun":
+        trigger_shake(5, 3.5)
+    elif w_def["id"] == "rocket":
+        trigger_shake(6, 4.5)
 
     if wp["ammo"] == 0:
         start_reload_p(p)
@@ -1431,8 +1484,16 @@ def shoot_at(tx, ty):
 
 
 def handle_shop_click_p(p, key):
+    if key == "heal":
+        if p["hp"] < p["max_hp"] and p["coins"] >= 6:
+            p["coins"] -= 6
+            p["hp"] = min(p["max_hp"], p["hp"] + 30)
+        return
+
     if key.startswith("w_"):
         w_idx = int(key.split("_")[1])
+        if not (0 <= w_idx < len(WEAPONS)):
+            return
         w_def = WEAPONS[w_idx]
         wp = p["weapons"][w_idx]
         if wp["unlocked"]:
@@ -1448,6 +1509,8 @@ def handle_shop_click_p(p, key):
             p["reload_prog"] = 0.0
         return
 
+    if key not in p["ele_upg"]:
+        return
     it = p["ele_upg"][key]
     if it["lvl"] >= it["max"] or p["coins"] < it["cost"]:
         return
@@ -1829,6 +1892,12 @@ def handle_key_down(key):
     elif key == "4":
         select_weapon(3)
         return True
+    elif key == "5":
+        select_weapon(4)
+        return True
+    elif key == "6":
+        select_weapon(5)
+        return True
     return False
 
 
@@ -1896,6 +1965,10 @@ def _triangulate_poly(pts):
     return tris
 
 
+_cam_dx = 0.0
+_cam_dy = 0.0
+
+
 def draw_text(surf, x, y, text, px_size, color, anchor="center", bold=True):
     s = str(text)
     sz = max(9, int(abs(px_size)))
@@ -1911,8 +1984,8 @@ def draw_text(surf, x, y, text, px_size, color, anchor="center", bold=True):
         _text_cache[key] = entry
     tex, tw, th = entry
     H = surf["h"]
-    rx = x if anchor == "w" else (x - tw / 2.0)
-    ry = H - y - th / 2.0
+    rx = (x + _cam_dx) if anchor == "w" else (x + _cam_dx - tw / 2.0)
+    ry = H - (y + _cam_dy) - th / 2.0
     Color(*C(color))
     Rectangle(texture=tex, pos=(rx, ry), size=(tw, th))
 
@@ -1921,19 +1994,20 @@ def draw_rect(surf, x, y, w, h, fill=None, outline=None, width=1.5):
     if w <= 0 or h <= 0:
         return
     H = surf["h"]
-    ky_bot = H - (y + h)
+    rx = x + _cam_dx
+    ky_bot = H - (y + _cam_dy + h)
     if fill is not None:
         Color(*C(fill))
-        Rectangle(pos=(x, ky_bot), size=(w, h))
+        Rectangle(pos=(rx, ky_bot), size=(w, h))
     if outline is not None:
         Color(*C(outline))
-        Line(rectangle=(x, ky_bot, w, h), width=max(0.8, width * 0.55))
+        Line(rectangle=(rx, ky_bot, w, h), width=max(0.8, width * 0.55))
 
 
 def draw_line_seg(surf, x1, y1, x2, y2, width, color):
     H = surf["h"]
     Color(*C(color))
-    Line(points=[x1, H - y1, x2, H - y2], width=max(0.8, width * 0.55), cap="round")
+    Line(points=[x1 + _cam_dx, H - (y1 + _cam_dy), x2 + _cam_dx, H - (y2 + _cam_dy)], width=max(0.8, width * 0.55), cap="round")
 
 
 def draw_rounded_rect(surf, x1, y1, x2, y2, r, fill=None, outline=None, width=2):
@@ -1941,13 +2015,14 @@ def draw_rounded_rect(surf, x1, y1, x2, y2, r, fill=None, outline=None, width=2)
     w = max(1.0, x2 - x1)
     h = max(1.0, y2 - y1)
     rad = max(0.0, min(float(r), w / 2.0, h / 2.0))
-    ky_bot = H - y2
+    rx = x1 + _cam_dx
+    ky_bot = H - (y2 + _cam_dy)
     if fill is not None:
         Color(*C(fill))
-        RoundedRectangle(pos=(x1, ky_bot), size=(w, h), radius=[rad])
+        RoundedRectangle(pos=(rx, ky_bot), size=(w, h), radius=[rad])
     if outline is not None:
         Color(*C(outline))
-        Line(rounded_rectangle=(x1, ky_bot, w, h, rad), width=max(0.8, width * 0.55))
+        Line(rounded_rectangle=(rx, ky_bot, w, h, rad), width=max(0.8, width * 0.55))
 
 
 def draw_oval(surf, x1, y1, x2, y2, fill=None, outline=None, width=1.5):
@@ -1958,13 +2033,14 @@ def draw_oval(surf, x1, y1, x2, y2, fill=None, outline=None, width=1.5):
     H = surf["h"]
     w = max(1.0, x2 - x1)
     h = max(1.0, y2 - y1)
-    ky_bot = H - y2
+    rx = x1 + _cam_dx
+    ky_bot = H - (y2 + _cam_dy)
     if fill is not None:
         Color(*C(fill))
-        Ellipse(pos=(x1, ky_bot), size=(w, h))
+        Ellipse(pos=(rx, ky_bot), size=(w, h))
     if outline is not None:
         Color(*C(outline))
-        Line(ellipse=(x1, ky_bot, w, h), width=max(0.8, width * 0.55))
+        Line(ellipse=(rx, ky_bot, w, h), width=max(0.8, width * 0.55))
 
 
 def draw_dashed_oval(surf, x1, y1, x2, y2, color, width=2, segments=20):
@@ -1973,8 +2049,8 @@ def draw_dashed_oval(surf, x1, y1, x2, y2, color, width=2, segments=20):
     if y1 > y2:
         y1, y2 = y2, y1
     H = surf["h"]
-    cx_e = (x1 + x2) / 2.0
-    cy_e = (y1 + y2) / 2.0
+    cx_e = (x1 + x2) / 2.0 + _cam_dx
+    cy_e = (y1 + y2) / 2.0 + _cam_dy
     rx = max(1.0, (x2 - x1) / 2.0)
     ry = max(1.0, (y2 - y1) / 2.0)
     Color(*C(color))
@@ -1994,8 +2070,8 @@ def draw_arc_shape(surf, x1, y1, x2, y2, start_deg, extent_deg, fill=None, outli
     if y1 > y2:
         y1, y2 = y2, y1
     H = surf["h"]
-    cx_e = (x1 + x2) / 2.0
-    cy_e = (y1 + y2) / 2.0
+    cx_e = (x1 + x2) / 2.0 + _cam_dx
+    cy_e = (y1 + y2) / 2.0 + _cam_dy
     rx = max(1.0, (x2 - x1) / 2.0)
     ry = max(1.0, (y2 - y1) / 2.0)
     steps = max(10, int(abs(extent_deg) / 8))
@@ -2030,7 +2106,7 @@ def draw_smooth_line(surf, pts, width, color):
     H = surf["h"]
     flat = []
     for p in pts:
-        flat.extend((p[0], H - p[1]))
+        flat.extend((p[0] + _cam_dx, H - (p[1] + _cam_dy)))
     Color(*C(color))
     Line(points=flat, width=max(0.8, width * 0.5), cap="round", joint="round")
 
@@ -2039,7 +2115,7 @@ def draw_poly(surf, pts, fill=None, outline=None, width=1.5):
     if len(pts) < 2:
         return
     H = surf["h"]
-    kpts = [(p[0], H - p[1]) for p in pts]
+    kpts = [(p[0] + _cam_dx, H - (p[1] + _cam_dy)) for p in pts]
     if fill is not None and len(kpts) >= 3:
         Color(*C(fill))
         if len(kpts) == 3:
@@ -2189,15 +2265,30 @@ def draw_bird(surf, bx, by, b, sc):
     draw_oval(surf, bx - 7 * u, by - 2.5 * u, bx - 4.5 * u, by, fill="#FFFFFF")
 
 
-def draw_shield_target(surf, sx, sy, sc):
+def draw_shield_target(surf, sx, sy, sc, kind="shield"):
     r = 18 * sc
-    draw_oval(surf, sx - r * 1.25, sy - r * 1.25, sx + r * 1.25, sy + r * 1.25, fill="#4CC9F0", outline="#FFFFFF", width=max(1.5, 2 * sc))
-    draw_poly(
-        surf,
-        [(sx - 10 * sc, sy - 9 * sc), (sx + 10 * sc, sy - 9 * sc), (sx + 10 * sc, sy + 2 * sc), (sx, sy + 12 * sc), (sx - 10 * sc, sy + 2 * sc)],
-        fill="#1D3557", outline="#FFD166", width=max(1.5, 2 * sc),
-    )
-    draw_text(surf, sx, sy - 1 * sc, "Щ", max(9, int(11 * sc)), "#FFD166")
+    if kind == "med":
+        draw_oval(surf, sx - r * 1.25, sy - r * 1.25, sx + r * 1.25, sy + r * 1.25, fill="#2A9D8F", outline="#FFFFFF", width=max(1.5, 2 * sc))
+        draw_rounded_rect(surf, sx - 11 * sc, sy - 11 * sc, sx + 11 * sc, sy + 11 * sc, 5 * sc, fill="#FFFFFF")
+        draw_rect(surf, sx - 2.5 * sc, sy - 7 * sc, 5 * sc, 14 * sc, fill="#E63946")
+        draw_rect(surf, sx - 7 * sc, sy - 2.5 * sc, 14 * sc, 5 * sc, fill="#E63946")
+    elif kind == "bomb":
+        draw_oval(surf, sx - r * 1.2, sy - r * 1.2, sx + r * 1.2, sy + r * 1.2, fill="#FF6B35", outline="#FFD166", width=max(1.5, 2 * sc))
+        draw_oval(surf, sx - r * 0.85, sy - r * 0.85, sx + r * 0.85, sy + r * 0.85, fill="#222222", outline="#FFFFFF", width=1.4)
+        draw_smooth_line(surf, [(sx + 4 * sc, sy - 14 * sc), (sx + 10 * sc, sy - 22 * sc)], max(1.5, 2 * sc), "#FFD166")
+        draw_text(surf, sx, sy, "Б", max(9, int(11 * sc)), "#FF6B6B")
+    elif kind == "x2":
+        draw_oval(surf, sx - r * 1.22, sy - r * 1.22, sx + r * 1.22, sy + r * 1.22, fill="#FFB703", outline="#FFFFFF", width=max(1.5, 2 * sc))
+        draw_oval(surf, sx - r * 0.88, sy - r * 0.88, sx + r * 0.88, sy + r * 0.88, fill="#D97706", outline="#FFF3B0", width=1.4)
+        draw_text(surf, sx, sy, "x2", max(9, int(11 * sc)), "#FFFFFF")
+    else:
+        draw_oval(surf, sx - r * 1.25, sy - r * 1.25, sx + r * 1.25, sy + r * 1.25, fill="#4CC9F0", outline="#FFFFFF", width=max(1.5, 2 * sc))
+        draw_poly(
+            surf,
+            [(sx - 10 * sc, sy - 9 * sc), (sx + 10 * sc, sy - 9 * sc), (sx + 10 * sc, sy + 2 * sc), (sx, sy + 12 * sc), (sx - 10 * sc, sy + 2 * sc)],
+            fill="#1D3557", outline="#FFD166", width=max(1.5, 2 * sc),
+        )
+        draw_text(surf, sx, sy - 1 * sc, "Щ", max(9, int(11 * sc)), "#FFD166")
 
 
 def draw_boss(surf, W, horizon_y, ground_y, sc):
@@ -2572,6 +2663,20 @@ def draw_rider(surf, rx, ry, sc, p, dir_f=1):
             draw_poly(surf, [(ax2 + apx, ay2 + apy), (atx, aty), (ax2 - apx, ay2 - apy)], fill="#E2E8F0", outline="#343A40")
             draw_line_seg(surf, ax1, ay1, ax1 - ca * 4 * sc + apx, ay1 - sa * 4 * sc + apy, max(2.0, 2.0 * sc), "#E63946")
             draw_line_seg(surf, ax1, ay1, ax1 - ca * 4 * sc - apx, ay1 - sa * 4 * sc - apy, max(2.0, 2.0 * sc), "#E63946")
+    elif wid == "boomerang":
+        px, py = -sa * 12 * sc, ca * 12 * sc
+        cx_b, cy_b = gx + ca * (20 * sc + sh), gy + sa * (20 * sc + sh)
+        b1x, b1y = gx + ca * (8 * sc + sh) + px, gy + sa * (8 * sc + sh) + py
+        b2x, b2y = gx + ca * (8 * sc + sh) - px, gy + sa * (8 * sc + sh) - py
+        draw_smooth_line(surf, [(b1x, b1y), (cx_b, cy_b), (b2x, b2y)], max(2.5, 4.5 * sc), "#E9C46A")
+    elif wid == "rocket":
+        bx1, by1 = gx + ca * (-10 * sc + sh), gy + sa * (-10 * sc + sh)
+        gx2, gy2 = gx + ca * (34 * sc + sh), gy + sa * (34 * sc + sh)
+        draw_smooth_line(surf, [(bx1, by1), (gx2, gy2)], max(4, 9 * sc), "#3A5A40")
+        draw_oval(surf, gx2 - 4 * sc, gy2 - 4 * sc, gx2 + 4 * sc, gy2 + 4 * sc, fill="#E63946", outline="#FFD166")
+        if p["flash_timer"] > 0:
+            r = (9 + p["flash_timer"] * 2.5) * sc
+            draw_oval(surf, gx2 - r, gy2 - r, gx2 + r, gy2 + r, fill="#FF9F1C", outline="#FFF275", width=max(1, 2 * sc))
     else:
         bx1, by1 = gx + ca * (-8 * sc + sh), gy + sa * (-8 * sc + sh)
         bx2, by2 = gx + ca * (14 * sc + sh), gy + sa * (14 * sc + sh)
@@ -2712,8 +2817,8 @@ def draw_shop(surf, W, H, sc):
     shop_boxes = {}
     p = get_local_player()
 
-    pw = min(W - 30 * sc, 380 * sc)
-    ph = min(H - 70 * sc, 365 * sc)
+    pw = min(W - 22 * sc, 410 * sc)
+    ph = min(H - 36 * sc, 405 * sc)
     x1, y1 = W / 2 - pw / 2, H / 2 - ph / 2
     x2, y2 = W / 2 + pw / 2, H / 2 + ph / 2
 
@@ -2721,12 +2826,12 @@ def draw_shop(surf, W, H, sc):
 
     f_title = max(14, int(17 * sc))
     f_sec = max(10, int(11 * sc))
-    f_item = max(9, int(10 * sc))
-    f_sub = max(8, int(9 * sc))
+    f_item = max(8.5, int(9.5 * sc))
+    f_sub = max(7.5, int(8.2 * sc))
 
-    draw_text(surf, x1 + 16 * sc, y1 + 22 * sc, f"МАГАЗИН   ${p['coins']}", f_title, "#FFD166", anchor="w")
+    draw_text(surf, x1 + 16 * sc, y1 + 20 * sc, f"МАГАЗИН   ${p['coins']}", f_title, "#FFD166", anchor="w")
 
-    cx1, cy1, cx2, cy2 = x2 - 38 * sc, y1 + 8 * sc, x2 - 10 * sc, y1 + 36 * sc
+    cx1, cy1, cx2, cy2 = x2 - 38 * sc, y1 + 8 * sc, x2 - 10 * sc, y1 + 34 * sc
     shop_close_box = (cx1, cy1, cx2, cy2)
     draw_rounded_rect(surf, cx1, cy1, cx2, cy2, 8 * sc, fill="#D62828", outline="#FFFFFF", width=1.5)
     draw_text(surf, (cx1 + cx2) / 2, (cy1 + cy2) / 2, "X", f_sec, "#FFFFFF")
@@ -2734,54 +2839,68 @@ def draw_shop(surf, W, H, sc):
     col_w = (pw - 30 * sc) / 2
     left_x = x1 + 10 * sc
     right_x = x1 + 20 * sc + col_w
-    top_y = y1 + 48 * sc
+    top_y = y1 + 42 * sc
 
     draw_text(surf, left_x + col_w / 2, top_y, "ОРУЖИЕ", f_sec, "#4CC9F0")
-    draw_text(surf, right_x + col_w / 2, top_y, "СЛОН", f_sec, "#7AE582")
+    draw_text(surf, right_x + col_w / 2, top_y, "СЛОН И ЛЕЧЕНИЕ", f_sec, "#7AE582")
 
-    btn_h = (ph - 76 * sc) / 3 - 8 * sc
-
-    for idx, w_i in enumerate([1, 2, 3]):
+    w_descs = {1: "Стрела (2с)", 2: "Прямой бой", 3: "4 дробины", 4: "Возвращается!", 5: "Взрыв!"}
+    btn_h_l = (ph - 70 * sc) / 5 - 5 * sc
+    for idx, w_i in enumerate([1, 2, 3, 4, 5]):
         w_def = WEAPONS[w_i]
         wp = p["weapons"][w_i]
-        iy1 = top_y + 16 * sc + idx * (btn_h + 8 * sc)
-        iy2 = iy1 + btn_h
+        iy1 = top_y + 14 * sc + idx * (btn_h_l + 5 * sc)
+        iy2 = iy1 + btn_h_l
         shop_boxes[f"w_{w_i}"] = (left_x, iy1, left_x + col_w, iy2)
 
         is_eq = (p["cur_w"] == w_i)
         can_buy = (not wp["unlocked"]) and (p["coins"] >= w_def["cost"])
         out_c = "#7AE582" if is_eq else ("#FFD166" if (wp["unlocked"] or can_buy) else "#543D2E")
-        draw_rounded_rect(surf, left_x, iy1, left_x + col_w, iy2, 10 * sc, fill="#3A2A20" if (wp["unlocked"] or can_buy) else "#2B201A", outline=out_c, width=1.8)
+        draw_rounded_rect(surf, left_x, iy1, left_x + col_w, iy2, 8 * sc, fill="#3A2A20" if (wp["unlocked"] or can_buy) else "#2B201A", outline=out_c, width=1.6)
 
-        draw_text(surf, left_x + col_w / 2, iy1 + btn_h * 0.25, w_def["name"], f_item, "#FFF8E7")
-        desc = "Стрела (2 сек)" if w_i == 1 else ("Прямой бой" if w_i == 2 else "4 дробины")
-        draw_text(surf, left_x + col_w / 2, iy1 + btn_h * 0.53, desc, f_sub, "#D8C3A5")
+        draw_text(surf, left_x + 8 * sc, iy1 + btn_h_l * 0.30, w_def["name"], f_item, "#FFF8E7", anchor="w")
+        draw_text(surf, left_x + 8 * sc, iy1 + btn_h_l * 0.72, w_descs.get(w_i, ""), f_sub, "#D8C3A5", anchor="w")
 
-        st_txt = "В РУКАХ" if is_eq else ("ВЗЯТЬ" if wp["unlocked"] else f"КУПИТЬ ${w_def['cost']}")
+        st_txt = "В РУКАХ" if is_eq else ("ВЗЯТЬ" if wp["unlocked"] else f"${w_def['cost']}")
         st_col = "#7AE582" if is_eq else ("#4CC9F0" if wp["unlocked"] else ("#FFD166" if can_buy else "#FF6B6B"))
-        draw_text(surf, left_x + col_w / 2, iy1 + btn_h * 0.80, st_txt, f_item, st_col)
+        draw_text(surf, left_x + col_w - 8 * sc, iy1 + btn_h_l * 0.50, st_txt, f_item, st_col)
 
+    btn_h_r = (ph - 70 * sc) / 4 - 6 * sc
     ele_items = [
         ("hp", "Макс HP +25", f"HP: {p['hp']}/{p['max_hp']}"),
         ("jump", "Прыжок выше", "Выше прыгает"),
         ("armor", "Броня/Бивни", "3ур: таран!"),
     ]
     for idx, (key, title, desc) in enumerate(ele_items):
-        iy1 = top_y + 16 * sc + idx * (btn_h + 8 * sc)
-        iy2 = iy1 + btn_h
+        iy1 = top_y + 14 * sc + idx * (btn_h_r + 6 * sc)
+        iy2 = iy1 + btn_h_r
         shop_boxes[key] = (right_x, iy1, right_x + col_w, iy2)
 
         it = p["ele_upg"][key]
         is_max = it["lvl"] >= it["max"]
         can_buy = (not is_max) and (p["coins"] >= it["cost"])
         out_c = "#7AE582" if is_max else ("#FFD166" if can_buy else "#543D2E")
-        draw_rounded_rect(surf, right_x, iy1, right_x + col_w, iy2, 10 * sc, fill="#3A2A20" if can_buy else "#2B201A", outline=out_c, width=1.8)
+        draw_rounded_rect(surf, right_x, iy1, right_x + col_w, iy2, 9 * sc, fill="#3A2A20" if can_buy else "#2B201A", outline=out_c, width=1.6)
 
-        draw_text(surf, right_x + col_w / 2, iy1 + btn_h * 0.25, title, f_item, "#FFF8E7")
-        draw_text(surf, right_x + col_w / 2, iy1 + btn_h * 0.53, desc, f_sub, "#D8C3A5")
+        draw_text(surf, right_x + col_w / 2, iy1 + btn_h_r * 0.25, title, f_item, "#FFF8E7")
+        draw_text(surf, right_x + col_w / 2, iy1 + btn_h_r * 0.53, desc, f_sub, "#D8C3A5")
         p_txt = "МАКС" if is_max else f"${it['cost']} ({it['lvl']}/{it['max']})"
         p_col = "#7AE582" if is_max else ("#FFD166" if can_buy else "#FF6B6B")
-        draw_text(surf, right_x + col_w / 2, iy1 + btn_h * 0.80, p_txt, f_item, p_col)
+        draw_text(surf, right_x + col_w / 2, iy1 + btn_h_r * 0.80, p_txt, f_item, p_col)
+
+    # 4-я карточка справа: Лечение +30 HP
+    hy1 = top_y + 14 * sc + 3 * (btn_h_r + 6 * sc)
+    hy2 = hy1 + btn_h_r
+    shop_boxes["heal"] = (right_x, hy1, right_x + col_w, hy2)
+    need_heal = (p["hp"] < p["max_hp"])
+    can_heal = need_heal and (p["coins"] >= 6)
+    h_out = "#7AE582" if can_heal else ("#543D2E" if need_heal else "#4CC9F0")
+    draw_rounded_rect(surf, right_x, hy1, right_x + col_w, hy2, 9 * sc, fill="#1E3A2F" if can_heal else "#2B201A", outline=h_out, width=1.6)
+    draw_text(surf, right_x + col_w / 2, hy1 + btn_h_r * 0.25, "Лечение +30 HP", f_item, "#7AE582")
+    draw_text(surf, right_x + col_w / 2, hy1 + btn_h_r * 0.53, f"Сейчас: {p['hp']}/{p['max_hp']}", f_sub, "#D8C3A5")
+    ht_txt = "ПОЛНОЕ HP" if not need_heal else "$6"
+    ht_col = "#4CC9F0" if not need_heal else ("#FFD166" if can_heal else "#FF6B6B")
+    draw_text(surf, right_x + col_w / 2, hy1 + btn_h_r * 0.80, ht_txt, f_item, ht_col)
 
 
 def _draw_back_btn(surf, x1, y1, sc, label="НАЗАД"):
@@ -3148,6 +3267,10 @@ def draw_hud(surf, W, H, sc):
         draw_rounded_rect(surf, pad, sub_y, pad + hp_w, sub_y + 18 * sc, 6 * sc, fill="#1D3557", outline="#4CC9F0", width=1.4)
         draw_text(surf, pad + hp_w / 2, sub_y + 9 * sc, f"ЩИТ: {p['shield_timer']:.1f}с", f_hint, "#90E0EF")
         sub_y += 22 * sc
+    if p.get("x2_timer", 0.0) > 0.0:
+        draw_rounded_rect(surf, pad, sub_y, pad + hp_w, sub_y + 18 * sc, 6 * sc, fill="#78350F", outline="#FFD166", width=1.4)
+        draw_text(surf, pad + hp_w / 2, sub_y + 9 * sc, f"x2 МОНЕТЫ: {p['x2_timer']:.1f}с", f_hint, "#FFD166")
+        sub_y += 22 * sc
     if len(players) > 1:
         for mate in players:
             if mate["id"] == p["id"]:
@@ -3243,7 +3366,7 @@ def draw_hud(surf, W, H, sc):
     switch_btn_box = (wx1, by1, wx2, by2)
     draw_rounded_rect(surf, wx1, by1, wx2, by2, 12 * sc, fill="#3D2B1F", outline="#4CC9F0", width=bw)
     draw_text(surf, (wx1 + wx2) / 2, by1 + 16 * sc, w_def["short"], f_btn, "#4CC9F0")
-    draw_text(surf, (wx1 + wx2) / 2, by1 + 34 * sc, "[Q / 1-4]", f_hint, "#D8C3A5")
+    draw_text(surf, (wx1 + wx2) / 2, by1 + 34 * sc, "[Q / 1-6]", f_hint, "#D8C3A5")
 
     rx1 = wx2 + gap
     rx2 = rx1 + rw
@@ -3384,8 +3507,58 @@ def _step_bg(dt_scroll=True):
             g["y"] = random.uniform(0.05, 0.95)
 
 
+def _kill_bird_hit(b, owner_p, bx, by, sc, is_duel):
+    global score, kills_since_boss
+    mult = 2 if owner_p.get("x2_timer", 0.0) > 0.0 else 1
+    reward = (5 if b["gold"] else 1) * mult
+    score += reward
+    owner_p["coins"] += reward
+    if boss is None:
+        kills_since_boss += 1
+    floating_texts.append({"x": bx, "y": by - 10 * sc, "text": f"+${reward}", "color": "#FFD700" if b["gold"] else "#FFFFFF", "life": 20})
+    for _ in range(8):
+        ang = random.uniform(0, 6.28)
+        spd = random.uniform(2, 5.5) * sc
+        feathers.append({"x": bx, "y": by, "vx": math.cos(ang) * spd, "vy": math.sin(ang) * spd - 2 * sc, "color": b["color"], "life": 20})
+    b.update(make_bird())
+    if not is_duel and boss is None and kills_since_boss >= 30:
+        spawn_boss()
+
+
+def _explode_area(rx, ry, dmg, owner_p, sc, ground_y, horizon_y, is_duel, active_players, n_pl, W, H, esc):
+    trigger_shake(10, 6.5)
+    explosions.append({"x": rx, "y": ry, "r": 14 * sc, "max_r": 95 * sc, "color": "#FF6B35", "life": 14})
+    rad = 95 * sc
+    for _ in range(12):
+        ang = random.uniform(0, 6.28)
+        spd = random.uniform(2.5, 6.5) * sc
+        feathers.append({"x": rx, "y": ry, "vx": math.cos(ang) * spd, "vy": math.sin(ang) * spd - 1.5 * sc, "color": random.choice(["#FF6B35", "#FFD166"]), "life": 18})
+    for b in birds:
+        bx, by = b["x"] * W, b["y"] * horizon_y
+        if math.hypot(rx - bx, ry - by) < rad + 18 * b["s"] * sc:
+            _kill_bird_hit(b, owner_p, bx, by, sc, is_duel)
+    if boss is not None:
+        if boss["mode"] == "air":
+            bbx, bby = boss["x"] * W, boss["y"] * horizon_y
+        else:
+            bbx, bby = boss["x"] * W - 15 * sc, ground_y - 34 * sc
+        if math.hypot(rx - bbx, ry - bby) < rad + 45 * sc:
+            boss["hp"] -= dmg
+            boss["hit_flash"] = 6
+            floating_texts.append({"x": bbx, "y": bby - 18 * sc, "text": f"-{dmg}", "color": "#FF6B35", "life": 20})
+            kill_boss_if_dead(bbx, bby)
+    if is_duel:
+        for idx_t, tgt in enumerate(active_players):
+            if tgt["hp"] <= 0 or tgt.get("team", 0) == owner_p.get("team", 0):
+                continue
+            tex, tegy = get_elephant_slot(idx_t, n_pl, W, H, sc, p=tgt)
+            t_cy = (tegy - 80 * esc) - tgt["jump_y"] * sc
+            if math.hypot(rx - tex, ry - t_cy) < rad + 36 * esc:
+                _damage_player(tgt, dmg * 4, tex, t_cy - 50 * esc, sc, esc, 15)
+
+
 def step_game(W, H):
-    global t, score, game_over, current_sc, obstacle_cd
+    global t, score, game_over, current_sc, obstacle_cd, shake_timer, shake_mag
     global kills_since_boss, boss, boss_banner_timer, last_tick, shield_spawn_cd
 
     now = time.monotonic()
@@ -3400,6 +3573,17 @@ def step_game(W, H):
     horizon_y = cy + 25 * sc
     ground_y = cy + 80 * sc
     mount_cy = ground_y - 80 * esc
+
+    if shake_timer > 0:
+        shake_timer -= 1
+        if shake_timer <= 0:
+            shake_mag = 0.0
+
+    for ex in explosions[:]:
+        ex["r"] += (ex["max_r"] - ex["r"]) * 0.28
+        ex["life"] -= 1
+        if ex["life"] <= 0:
+            explosions.remove(ex)
 
     if menu_open:
         t += 0.14
@@ -3447,6 +3631,8 @@ def step_game(W, H):
             p["ability_cd"] = max(0.0, p["ability_cd"] - dt)
         if p["shield_timer"] > 0.0:
             p["shield_timer"] = max(0.0, p["shield_timer"] - dt)
+        if p.get("x2_timer", 0.0) > 0.0:
+            p["x2_timer"] = max(0.0, p["x2_timer"] - dt)
         if p["invuln"] > 0:
             p["invuln"] -= 1
         p["recoil"] = max(0.0, p["recoil"] - 0.8)
@@ -3665,6 +3851,7 @@ def step_game(W, H):
             elif boss["state"] == "stomp":
                 boss["state_timer"] -= 1
                 if boss["state_timer"] <= 0:
+                    trigger_shake(8, 5.0)
                     boss_projectiles.append({
                         "x": boss["x"] * W - 55 * sc, "y": ground_y - 14 * sc,
                         "vx": -(10.8 + boss["tier"] * 0.8) * sc, "vy": 0.0,
@@ -3759,6 +3946,8 @@ def step_game(W, H):
                 boss["state_timer"] -= 1
                 if boss["state_timer"] <= 0:
                     boss["state"] = "charge"
+                    if boss["kind"] == "rhino":
+                        trigger_shake(6, 4.0)
             elif boss["state"] == "charge":
                 charge_spd = 0.028 if boss["kind"] == "leopard" else (0.027 if boss["kind"] == "rhino" else (0.025 if boss["kind"] == "polar_bear" else 0.022))
                 boss["x"] -= charge_spd
@@ -3826,31 +4015,49 @@ def step_game(W, H):
     # Снаряды игрока
     p_by_id = {p["id"]: p for p in active_players}
     for pr in projectiles[:]:
+        owner_p = p_by_id.get(pr.get("owner", 0), active_players[0])
+        pr["age"] = pr.get("age", 0) + 1
+        if pr["kind"] == "boomerang":
+            pr["spin"] = pr.get("spin", 0.0) + 0.45
+            if not pr.get("ret") and pr["age"] >= 26:
+                pr["ret"] = True
+                pr["hit_boss"] = False
+            if pr.get("ret"):
+                dx = owner_p["gun_x"] - pr["x"]
+                dy = owner_p["gun_y"] - pr["y"]
+                d = math.hypot(dx, dy)
+                if d < 26 * sc or pr["age"] > 80:
+                    projectiles.remove(pr)
+                    continue
+                spd_b = 17.5 * sc
+                pr["vx"] = (dx / d) * spd_b
+                pr["vy"] = (dy / d) * spd_b
+        elif pr["kind"] == "rocket" and random.random() < 0.7:
+            dust_particles.append({"x": pr["x"], "y": pr["y"], "r": 4 * sc, "life": 9})
+
         pr["x"] += pr["vx"]
         pr["y"] += pr["vy"]
         pr["vy"] += pr["grav"]
-        if pr["x"] < -40 or pr["x"] > W + 40 or pr["y"] < -40 or pr["y"] > H + 40:
+
+        if pr["kind"] == "rocket" and pr["y"] >= ground_y:
+            _explode_area(pr["x"], ground_y, pr["dmg"], owner_p, sc, ground_y, horizon_y, is_duel, active_players, n_pl, W, H, esc)
+            if pr in projectiles:
+                projectiles.remove(pr)
+            continue
+
+        if pr["x"] < -60 or pr["x"] > W + 60 or pr["y"] < -60 or pr["y"] > H + 60:
             projectiles.remove(pr)
             continue
 
-        owner_p = p_by_id.get(pr.get("owner", 0), active_players[0])
         hit = False
         for b in birds:
             bx, by = b["x"] * W, b["y"] * horizon_y
             if math.hypot(pr["x"] - bx, pr["y"] - by) < 24 * b["s"] * sc:
-                reward = 5 if b["gold"] else 1
-                score += reward
-                owner_p["coins"] += reward
-                if boss is None:
-                    kills_since_boss += 1
-                floating_texts.append({"x": bx, "y": by - 10 * sc, "text": f"+${reward}", "color": "#FFD700" if b["gold"] else "#FFFFFF", "life": 20})
-                for _ in range(8):
-                    ang = random.uniform(0, 6.28)
-                    spd = random.uniform(2, 5.5) * sc
-                    feathers.append({"x": bx, "y": by, "vx": math.cos(ang) * spd, "vy": math.sin(ang) * spd - 2 * sc, "color": b["color"], "life": 20})
-                b.update(make_bird())
-                if not is_duel and boss is None and kills_since_boss >= 30:
-                    spawn_boss()
+                if pr["kind"] == "rocket":
+                    _explode_area(pr["x"], pr["y"], pr["dmg"], owner_p, sc, ground_y, horizon_y, is_duel, active_players, n_pl, W, H, esc)
+                    hit = True
+                    break
+                _kill_bird_hit(b, owner_p, bx, by, sc, is_duel)
                 if not pr["pierce"]:
                     hit = True
                     break
@@ -3862,8 +4069,11 @@ def step_game(W, H):
                 tex, tegy = get_elephant_slot(idx_t, n_pl, W, H, sc, p=tgt)
                 t_cy = (tegy - 80 * esc) - tgt["jump_y"] * sc
                 if abs(pr["x"] - tex) < 50 * esc and abs(pr["y"] - t_cy) < 52 * esc:
-                    dmg_pvp = pr["dmg"] * 5
-                    _damage_player(tgt, dmg_pvp, tex, t_cy - 50 * esc, sc, esc, 12)
+                    if pr["kind"] == "rocket":
+                        _explode_area(pr["x"], pr["y"], pr["dmg"], owner_p, sc, ground_y, horizon_y, is_duel, active_players, n_pl, W, H, esc)
+                    else:
+                        dmg_pvp = pr["dmg"] * 5
+                        _damage_player(tgt, dmg_pvp, tex, t_cy - 50 * esc, sc, esc, 12)
                     hit = True
                     break
 
@@ -3872,14 +4082,36 @@ def step_game(W, H):
                 sx = st["x"] * W
                 sy = st["y"] * horizon_y + math.sin(t * 1.4 + st["p"]) * 8 * sc
                 if math.hypot(pr["x"] - sx, pr["y"] - sy) < 26 * sc:
-                    owner_p["shield_timer"] = 5.0
+                    tkind = st.get("kind", "shield")
                     shield_targets.remove(st)
-                    floating_texts.append({"x": sx, "y": sy - 12 * sc, "text": "ЩИТ 5с!", "color": "#4CC9F0", "life": 28})
+                    if tkind == "med":
+                        heal = min(25, owner_p["max_hp"] - owner_p["hp"])
+                        owner_p["hp"] += heal
+                        msg_t, msg_c = f"+{heal} HP!" if heal > 0 else "ПОЛНОЕ HP!", "#7AE582"
+                    elif tkind == "x2":
+                        owner_p["x2_timer"] = 10.0
+                        msg_t, msg_c = "x2 МОНЕТЫ 10с!", "#FFD166"
+                    elif tkind == "bomb":
+                        msg_t, msg_c = "БАБАХ!", "#FF6B35"
+                        trigger_shake(12, 8.0)
+                        explosions.append({"x": sx, "y": sy, "r": 20 * sc, "max_r": 160 * sc, "color": "#FF6B35", "life": 16})
+                        for b in birds:
+                            _kill_bird_hit(b, owner_p, b["x"] * W, b["y"] * horizon_y, sc, is_duel)
+                        if boss is not None:
+                            boss["hp"] -= 4
+                            boss["hit_flash"] = 6
+                            bx_b = boss["x"] * W
+                            by_b = boss["y"] * horizon_y if boss["mode"] == "air" else ground_y - 34 * sc
+                            kill_boss_if_dead(bx_b, by_b)
+                    else:
+                        owner_p["shield_timer"] = 5.0
+                        msg_t, msg_c = "ЩИТ 5с!", "#4CC9F0"
+                    floating_texts.append({"x": sx, "y": sy - 12 * sc, "text": msg_t, "color": msg_c, "life": 28})
                     for _ in range(10):
                         ang = random.uniform(0, 6.28)
                         spd = random.uniform(2, 5) * sc
-                        feathers.append({"x": sx, "y": sy, "vx": math.cos(ang) * spd, "vy": math.sin(ang) * spd - sc, "color": "#4CC9F0", "life": 18})
-                    if not pr["pierce"]:
+                        feathers.append({"x": sx, "y": sy, "vx": math.cos(ang) * spd, "vy": math.sin(ang) * spd - sc, "color": msg_c, "life": 18})
+                    if pr["kind"] == "rocket" or not pr["pierce"]:
                         hit = True
                     break
 
@@ -3892,22 +4124,26 @@ def step_game(W, H):
                 brad = 58 * sc
 
             if math.hypot(pr["x"] - bbx, pr["y"] - bby) < brad:
-                boss["hp"] -= pr["dmg"]
-                boss["hit_flash"] = 4
-                pr["hit_boss"] = True
-                floating_texts.append({"x": pr["x"], "y": pr["y"] - 12 * sc, "text": f"-{pr['dmg']}", "color": "#FFD166", "life": 16})
-                for _ in range(4):
-                    ang = random.uniform(0, 6.28)
-                    spd = random.uniform(1.5, 4.0) * sc
-                    feathers.append({
-                        "x": pr["x"], "y": pr["y"],
-                        "vx": math.cos(ang) * spd, "vy": math.sin(ang) * spd - sc,
-                        "color": boss["fx_col"],
-                        "life": 15,
-                    })
-                if not pr["pierce"]:
+                if pr["kind"] == "rocket":
+                    _explode_area(pr["x"], pr["y"], pr["dmg"], owner_p, sc, ground_y, horizon_y, is_duel, active_players, n_pl, W, H, esc)
                     hit = True
-                kill_boss_if_dead(bbx, bby)
+                else:
+                    boss["hp"] -= pr["dmg"]
+                    boss["hit_flash"] = 4
+                    pr["hit_boss"] = True
+                    floating_texts.append({"x": pr["x"], "y": pr["y"] - 12 * sc, "text": f"-{pr['dmg']}", "color": "#FFD166", "life": 16})
+                    for _ in range(4):
+                        ang = random.uniform(0, 6.28)
+                        spd = random.uniform(1.5, 4.0) * sc
+                        feathers.append({
+                            "x": pr["x"], "y": pr["y"],
+                            "vx": math.cos(ang) * spd, "vy": math.sin(ang) * spd - sc,
+                            "color": boss["fx_col"],
+                            "life": 15,
+                        })
+                    if not pr["pierce"]:
+                        hit = True
+                    kill_boss_if_dead(bbx, bby)
 
         if hit and pr in projectiles:
             projectiles.remove(pr)
@@ -3939,12 +4175,19 @@ def step_game(W, H):
 
 
 def render_frame(surf):
+    global _cam_dx, _cam_dy
     W, H = surf["w"], surf["h"]
     if W < 50 or H < 50:
         return
 
     cx, cy = W / 2, H / 2
     sc = min(W / 360, H / 460)
+    if shake_timer > 0 and not menu_open:
+        _cam_dx = random.uniform(-shake_mag, shake_mag) * sc
+        _cam_dy = random.uniform(-shake_mag, shake_mag) * sc
+    else:
+        _cam_dx, _cam_dy = 0.0, 0.0
+
     lvl = LEVELS[cur_level]
     horizon_y = cy + 25 * sc
     ele_x = min(cx - 12 * sc, W * 0.28) if W > H else cx - 12 * sc
@@ -4000,7 +4243,7 @@ def render_frame(surf):
         draw_bird(surf, b["x"] * W, b["y"] * horizon_y, b, sc)
 
     for st in shield_targets:
-        draw_shield_target(surf, st["x"] * W, st["y"] * horizon_y + math.sin(t * 1.4 + st["p"]) * 8 * sc, sc)
+        draw_shield_target(surf, st["x"] * W, st["y"] * horizon_y + math.sin(t * 1.4 + st["p"]) * 8 * sc, sc, st.get("kind", "shield"))
 
     draw_boss(surf, W, horizon_y, ground_y, sc)
     draw_boss_projectiles(surf, sc)
@@ -4009,6 +4252,11 @@ def render_frame(surf):
         for sf in snowflakes:
             sx, sy, sr = sf["x"] * W, sf["y"] * H, sf["r"] * sc
             draw_oval(surf, sx - sr, sy - sr, sx + sr, sy + sr, fill="#FFFFFF")
+
+    for ex in explosions:
+        r = ex["r"]
+        draw_oval(surf, ex["x"] - r, ex["y"] - r, ex["x"] + r, ex["y"] + r, outline=ex["color"], width=max(2.5, 4 * sc))
+        draw_oval(surf, ex["x"] - r * 0.45, ex["y"] - r * 0.45, ex["x"] + r * 0.45, ex["y"] + r * 0.45, outline="#FFF3B0", width=max(1.5, 2 * sc))
 
     for pr in projectiles:
         ang = math.atan2(pr["vy"], pr["vx"])
@@ -4029,6 +4277,22 @@ def render_frame(surf):
             draw_smooth_line(surf, [(x1 + ca * 3 * sc, y1 + sa * 3 * sc), (x1 - ca * 4 * sc - px * 1.2, y1 - sa * 4 * sc - py * 1.2)], max(1.5, 2.2 * sc), "#E63946")
             draw_smooth_line(surf, [(x1, y1), (x2, y2)], max(1.8, 2.6 * sc), "#D4A373")
             draw_poly(surf, [(x2 + px, y2 + py), (tx, ty), (x2 - px, y2 - py)], fill="#E2E8F0", outline="#343A40", width=max(1, 1.2 * sc))
+        elif pr["kind"] == "boomerang":
+            sp_a = pr.get("spin", 0.0)
+            cs, ss = math.cos(sp_a), math.sin(sp_a)
+            p1 = (pr["x"] + cs * 14 * sc, pr["y"] + ss * 14 * sc)
+            p2 = (pr["x"] - ss * 7 * sc, pr["y"] + cs * 7 * sc)
+            p3 = (pr["x"] - cs * 14 * sc, pr["y"] - ss * 14 * sc)
+            draw_smooth_line(surf, [p1, p2, p3], max(3, 5 * sc), "#E9C46A")
+            draw_oval(surf, pr["x"] - 3 * sc, pr["y"] - 3 * sc, pr["x"] + 3 * sc, pr["y"] + 3 * sc, fill="#D94E28")
+        elif pr["kind"] == "rocket":
+            x1, y1 = pr["x"] - ca * 14 * sc, pr["y"] - sa * 14 * sc
+            x2, y2 = pr["x"] + ca * 10 * sc, pr["y"] + sa * 10 * sc
+            tx, ty = pr["x"] + ca * 18 * sc, pr["y"] + sa * 18 * sc
+            px, py = -sa * 5 * sc, ca * 5 * sc
+            draw_oval(surf, x1 - 5 * sc, y1 - 5 * sc, x1 + 5 * sc, y1 + 5 * sc, fill="#FF9F1C")
+            draw_smooth_line(surf, [(x1, y1), (x2, y2)], max(4, 7 * sc), "#495057")
+            draw_poly(surf, [(x2 + px, y2 + py), (tx, ty), (x2 - px, y2 - py)], fill="#E63946", outline="#FFD166")
         else:
             r = 3.5 * sc
             draw_smooth_line(surf, [(pr["x"] - pr["vx"] * 0.5, pr["y"] - pr["vy"] * 0.5), (pr["x"], pr["y"])], max(2, 3 * sc), "#FFF3B0")
@@ -4041,6 +4305,7 @@ def render_frame(surf):
     for ft in floating_texts:
         draw_text(surf, ft["x"], ft["y"], ft["text"], max(12, int(14 * sc)), ft["color"])
 
+    _cam_dx, _cam_dy = 0.0, 0.0
     draw_hud(surf, W, H, sc)
 
 
