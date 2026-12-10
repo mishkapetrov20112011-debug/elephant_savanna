@@ -139,14 +139,17 @@ LEVEL_BOSSES = {
     "savanna": [
         {"kind": "eagle", "mode": "air", "name": "ГИГАНТСКИЙ ОРЁЛ", "short": "Орёл", "hp": 18, "hp_step": 8, "reward": 15, "proj": "feather", "fx_col": "#FFD166"},
         {"kind": "hippo", "mode": "ground", "name": "СВИРЕПЫЙ БЕГЕМОТ", "short": "Бегемот", "hp": 24, "hp_step": 10, "reward": 25, "proj": "boulder", "fx_col": "#6D597A"},
+        {"kind": "rhino", "mode": "ground", "name": "ГРОЗНЫЙ НОСОРОГ", "short": "Носорог", "hp": 30, "hp_step": 12, "reward": 32, "proj": "horn_rock", "fx_col": "#8D99AE"},
     ],
     "winter": [
         {"kind": "snow_owl", "mode": "air", "name": "ЛЕДЯНАЯ СОВА", "short": "Сова", "hp": 20, "hp_step": 8, "reward": 18, "proj": "icicle", "fx_col": "#90E0EF"},
         {"kind": "yeti", "mode": "ground", "name": "СНЕЖНЫЙ ЙЕТИ", "short": "Йети", "hp": 26, "hp_step": 10, "reward": 28, "proj": "snowball", "fx_col": "#DCEBF7"},
+        {"kind": "polar_bear", "mode": "ground", "name": "ЛЕДЯНОЙ МЕДВЕДЬ", "short": "Медведь", "hp": 32, "hp_step": 12, "reward": 35, "proj": "ice_shard", "fx_col": "#4CC9F0"},
     ],
     "mountains": [
         {"kind": "condor", "mode": "air", "name": "ГИГАНТСКИЙ КОНДОР", "short": "Кондор", "hp": 19, "hp_step": 8, "reward": 16, "proj": "stone_feather", "fx_col": "#ADB5BD"},
         {"kind": "leopard", "mode": "ground", "name": "СНЕЖНЫЙ БАРС", "short": "Барс", "hp": 23, "hp_step": 10, "reward": 25, "proj": "rock_shot", "fx_col": "#E5E5E5"},
+        {"kind": "wyvern", "mode": "air", "name": "ГОРНАЯ ВИВЕРНА", "short": "Виверна", "hp": 29, "hp_step": 12, "reward": 34, "proj": "fireball", "fx_col": "#FF6B35"},
     ],
 }
 
@@ -156,6 +159,7 @@ win_w, win_h = 1024, 640
 cur_level = "savanna"
 screen_mode = "start_menu"  # start_menu, level_select, lan_menu, lan_host_lobby, lan_join, lan_client_lobby, playing
 menu_open = True
+can_resume = False
 score = 0
 game_over = False
 paused = False
@@ -172,6 +176,8 @@ TCP_PORT = 5055
 UDP_PORT = 5056
 
 net_mode = "solo"  # solo, host, client
+room_mode = "coop"  # coop, duel
+duel_winner = -1
 local_pid = 0
 next_pid = 1
 net_lock = threading.Lock()
@@ -193,12 +199,14 @@ last_aim_send = 0.0
 net_state_seq = 0
 
 
-def make_player(pid=0, is_host=True):
+def make_player(pid=0, is_host=True, team=None):
     lvl = LEVELS[cur_level]
+    tm = (pid % 2) if team is None else team
     return {
         "id": pid,
         "name": "Вы" if pid == 0 else f"Друг {pid}",
         "is_host": is_host,
+        "team": tm,
         "scarf": PLAYER_COLORS[pid % len(PLAYER_COLORS)],
         "cur_w": 0,
         "coins": 0,
@@ -243,9 +251,27 @@ def get_local_player():
     return players[0] if players else make_player(0, True)
 
 
-def get_elephant_slot(idx, total, W, H, sc):
+def get_elephant_slot(idx, total, W, H, sc, p=None):
     cx = W / 2.0
     ground_y = H / 2.0 + 80.0 * sc
+    if room_mode == "duel" and net_mode != "solo" and p is not None and not menu_open:
+        team = p.get("team", idx % 2)
+        same_team = [pl for pl in players if pl.get("team", 0) == team]
+        t_idx = 0
+        for ti, pl in enumerate(same_team):
+            if pl is p or pl["id"] == p["id"]:
+                t_idx = ti
+                break
+        if len(same_team) <= 1:
+            ex = (W * 0.16) if team == 0 else (W * 0.84)
+            return ex, ground_y
+        y_off = (-10 * sc) if t_idx % 2 == 0 else (12 * sc)
+        if team == 0:
+            ex = W * (0.14 if t_idx % 2 == 0 else 0.25)
+        else:
+            ex = W * (0.86 if t_idx % 2 == 0 else 0.75)
+        return ex, ground_y + y_off
+
     if total <= 1:
         ex = min(cx - 12 * sc, W * 0.28) if W > H else cx - 12 * sc
         return ex, ground_y
@@ -424,7 +450,7 @@ def lan_stop_discovery():
 
 
 def lan_stop():
-    global net_running, disco_running, host_srv_sock, client_sock, net_mode
+    global net_running, disco_running, host_srv_sock, client_sock, net_mode, room_mode, duel_winner
     global local_pid, players, pending_net_state, lan_status
     net_running = False
     lan_stop_discovery()
@@ -449,6 +475,8 @@ def lan_stop():
             client_sock = None
         pending_net_state = None
     net_mode = "solo"
+    room_mode = "coop"
+    duel_winner = -1
     local_pid = 0
     players = [make_player(0, True)]
     lan_status = ""
@@ -477,10 +505,11 @@ def lan_broadcast_lobby():
     if net_mode != "host":
         return
     with net_lock:
-        plist = [{"id": p["id"], "name": p["name"], "is_host": p["is_host"]} for p in players]
+        plist = [{"id": p["id"], "name": p["name"], "is_host": p["is_host"], "team": p["team"]} for p in players]
     _host_send_all({
         "type": "lobby",
         "level": cur_level,
+        "rm": room_mode,
         "started": (screen_mode == "playing"),
         "players": plist,
     })
@@ -556,14 +585,17 @@ def _handle_client_msg_on_host(pid, msg):
                 handle_shop_click_p(target, key)
 
 
-def lan_start_host():
-    global net_mode, local_pid, next_pid, players, net_running, host_srv_sock
-    global host_ip_str, host_port_actual, lan_status, screen_mode, menu_open
+def lan_start_host(mode="coop"):
+    global net_mode, room_mode, duel_winner, local_pid, next_pid, players, net_running, host_srv_sock
+    global host_ip_str, host_port_actual, lan_status, screen_mode, menu_open, can_resume
     lan_stop()
+    can_resume = False
     net_mode = "host"
+    room_mode = mode if mode in ("coop", "duel") else "coop"
+    duel_winner = -1
     local_pid = 0
     next_pid = 1
-    players = [make_player(0, True)]
+    players = [make_player(0, True, team=0)]
     host_ip_str = get_local_ip()
 
     srv = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
@@ -618,14 +650,15 @@ def lan_start_host():
                     continue
                 pid = next_pid
                 next_pid += 1
-                new_p = make_player(pid, False)
+                new_p = make_player(pid, False, team=(len(players) % 2))
                 players.append(new_p)
                 host_clients[pid] = {"sock": csock, "lock": clock_lock}
-                plist = [{"id": pl["id"], "name": pl["name"], "is_host": pl["is_host"]} for pl in players]
+                plist = [{"id": pl["id"], "name": pl["name"], "is_host": pl["is_host"], "team": pl["team"]} for pl in players]
             _send_json_line(csock, clock_lock, {
                 "type": "welcome",
                 "pid": pid,
                 "level": cur_level,
+                "rm": room_mode,
                 "started": (screen_mode == "playing"),
                 "players": plist,
             })
@@ -647,6 +680,7 @@ def lan_start_host():
                     "app": "ele2d",
                     "port": host_port_actual,
                     "level": cur_level,
+                    "rm": room_mode,
                     "count": cnt,
                     "started": (screen_mode == "playing"),
                 }, separators=(",", ":")).encode("utf-8")
@@ -712,6 +746,7 @@ def lan_start_discovery():
                             "ip": rip,
                             "port": int(info.get("port", TCP_PORT)),
                             "level": info.get("level", "savanna"),
+                            "rm": info.get("rm", "coop"),
                             "count": int(info.get("count", 1)),
                             "started": bool(info.get("started", False)),
                             "seen": time.monotonic(),
@@ -736,7 +771,7 @@ def lan_connect(ip, port=TCP_PORT):
     lan_status = f"Подключение к {ip}..."
 
     def worker():
-        global net_mode, net_running, client_sock, local_pid, cur_level
+        global net_mode, room_mode, duel_winner, net_running, client_sock, local_pid, cur_level
         global players, screen_mode, menu_open, lan_status, pending_net_state
         try:
             cs = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
@@ -782,8 +817,9 @@ def lan_connect(ip, port=TCP_PORT):
                         with net_lock:
                             local_pid = int(msg.get("pid", 1))
                             cur_level = msg.get("level", "savanna")
+                            room_mode = msg.get("rm", "coop")
                             players = [
-                                make_player(pl["id"], pl.get("is_host", False))
+                                make_player(pl["id"], pl.get("is_host", False), team=pl.get("team", pl["id"] % 2))
                                 for pl in msg.get("players", [])
                             ]
                             for pl in players:
@@ -792,14 +828,17 @@ def lan_connect(ip, port=TCP_PORT):
                         if msg.get("started"):
                             menu_open = False
                             screen_mode = "playing"
+                            globals()["can_resume"] = True
                         else:
                             menu_open = True
                             screen_mode = "lan_client_lobby"
+                            globals()["can_resume"] = False
                     elif mtype == "lobby":
                         with net_lock:
                             cur_level = msg.get("level", cur_level)
+                            room_mode = msg.get("rm", room_mode)
                             players = [
-                                make_player(pl["id"], pl.get("is_host", False))
+                                make_player(pl["id"], pl.get("is_host", False), team=pl.get("team", pl["id"] % 2))
                                 for pl in msg.get("players", [])
                             ]
                             for pl in players:
@@ -807,11 +846,14 @@ def lan_connect(ip, port=TCP_PORT):
                         if msg.get("started"):
                             menu_open = False
                             screen_mode = "playing"
+                            globals()["can_resume"] = True
                     elif mtype == "start":
                         cur_level = msg.get("level", cur_level)
+                        room_mode = msg.get("rm", room_mode)
                         reset_game(keep_players=True)
                         menu_open = False
                         screen_mode = "playing"
+                        globals()["can_resume"] = True
                     elif mtype == "state":
                         with net_lock:
                             pending_net_state = msg
@@ -845,6 +887,8 @@ def lan_broadcast_state(W, H, sc):
             "type": "state",
             "t": round(t, 3),
             "lvl": cur_level,
+            "rm": room_mode,
+            "dw": duel_winner,
             "sc": score,
             "ksb": kills_since_boss,
             "bi": boss_index,
@@ -855,6 +899,7 @@ def lan_broadcast_state(W, H, sc):
                 {
                     "id": p["id"],
                     "ih": int(p["is_host"]),
+                    "tm": p.get("team", 0),
                     "cw": p["cur_w"],
                     "c": p["coins"],
                     "hp": p["hp"],
@@ -925,7 +970,7 @@ def lan_broadcast_state(W, H, sc):
 
 
 def apply_net_state(W, H, sc):
-    global pending_net_state, t, cur_level, score, kills_since_boss, boss_index
+    global pending_net_state, t, cur_level, room_mode, duel_winner, score, kills_since_boss, boss_index
     global boss_banner, boss_banner_timer, game_over, boss
     with net_lock:
         pkt = pending_net_state
@@ -934,6 +979,8 @@ def apply_net_state(W, H, sc):
         return
     t = float(pkt.get("t", t))
     cur_level = pkt.get("lvl", cur_level)
+    room_mode = pkt.get("rm", room_mode)
+    duel_winner = int(pkt.get("dw", -1))
     score = int(pkt.get("sc", score))
     kills_since_boss = int(pkt.get("ksb", 0))
     boss_index = int(pkt.get("bi", 0))
@@ -944,8 +991,10 @@ def apply_net_state(W, H, sc):
     new_players = []
     for sp in pkt.get("pl", []):
         pid = int(sp["id"])
-        pl = make_player(pid, bool(sp.get("ih", 0)))
+        pl = make_player(pid, bool(sp.get("ih", 0)), team=int(sp.get("tm", pid % 2)))
         pl["name"] = "Вы" if pid == local_pid else ("Хост" if pid == 0 else f"Друг {pid}")
+        if room_mode == "duel":
+            pl["scarf"] = "#2A9D8F" if pl["team"] == 0 else "#E63946"
         pl["cur_w"] = int(sp["cw"])
         pl["coins"] = int(sp["c"])
         pl["hp"] = int(sp["hp"])
@@ -1045,6 +1094,12 @@ def _reset_player_stats(p):
     p["recoil"] = 0.0
     p["flash_timer"] = 0
     p["down_timer"] = 0.0
+    if room_mode == "duel" and net_mode != "solo":
+        p["aim_angle"] = (math.pi + 0.18) if p.get("team", 0) == 1 else -0.18
+        p["scarf"] = "#2A9D8F" if p.get("team", 0) == 0 else "#E63946"
+    else:
+        p["aim_angle"] = -0.35
+        p["scarf"] = PLAYER_COLORS[p["id"] % len(PLAYER_COLORS)]
     for i, w in enumerate(WEAPONS):
         p["weapons"][i]["unlocked"] = (i == 0)
         p["weapons"][i]["ammo"] = w["max_ammo"]
@@ -1056,8 +1111,9 @@ def _reset_player_stats(p):
 
 def spawn_boss():
     global boss, boss_index, kills_since_boss, boss_banner, boss_banner_timer
-    bdef = LEVEL_BOSSES[cur_level][boss_index % 2]
-    tier = boss_index // 2 + 1
+    blist = LEVEL_BOSSES[cur_level]
+    bdef = blist[boss_index % len(blist)]
+    tier = boss_index // len(blist) + 1
     boss_index += 1
     kills_since_boss = 0
 
@@ -1089,7 +1145,7 @@ def spawn_boss():
 
 
 def reset_game(keep_players=False):
-    global score, game_over, paused, shop_open, obstacle_cd, t
+    global score, game_over, paused, shop_open, obstacle_cd, t, can_resume, duel_winner
     global kills_since_boss, boss_index, boss, boss_banner, boss_banner_timer, shield_spawn_cd
 
     lvl = LEVELS[cur_level]
@@ -1097,6 +1153,8 @@ def reset_game(keep_players=False):
     game_over = False
     paused = False
     shop_open = False
+    can_resume = True
+    duel_winner = -1
     obstacle_cd = 60
     t = 0.0
     shield_spawn_cd = 240
@@ -1113,7 +1171,7 @@ def reset_game(keep_players=False):
         _reset_player_stats(p)
 
     birds[:] = [make_bird(random.uniform(0.2, 1.1)) for _ in range(5)]
-    obstacles[:] = [make_obstacle(1.3)]
+    obstacles[:] = [] if (room_mode == "duel" and net_mode != "solo") else [make_obstacle(1.3)]
     for g in grass_tufts:
         g["color"] = random.choice(lvl["tuft_colors"])
     projectiles.clear()
@@ -1125,22 +1183,25 @@ def reset_game(keep_players=False):
 
 
 def select_level(level_id):
-    global cur_level, menu_open, screen_mode
+    global cur_level, menu_open, screen_mode, can_resume
     if level_id in LEVELS:
+        if net_mode != "solo":
+            lan_stop()
         cur_level = level_id
         menu_open = False
         screen_mode = "playing"
-        reset_game(keep_players=(net_mode != "solo"))
+        reset_game(keep_players=False)
 
 
 def lan_start_coop_game():
-    global menu_open, screen_mode
+    global menu_open, screen_mode, can_resume
     if net_mode != "host":
         return
     reset_game(keep_players=True)
     menu_open = False
     screen_mode = "playing"
-    _host_send_all({"type": "start", "level": cur_level})
+    can_resume = True
+    _host_send_all({"type": "start", "level": cur_level, "rm": room_mode})
 
 
 def in_box(x, y, box):
@@ -1221,7 +1282,7 @@ def _player_slot_pos(p):
         if pl is p:
             idx = i
             break
-    return get_elephant_slot(idx, len(players), win_w, win_h, current_sc)
+    return get_elephant_slot(idx, len(players), win_w, win_h, current_sc, p=p)
 
 
 def do_jump_p(p):
@@ -1269,6 +1330,12 @@ def use_ability_p(p):
         floating_texts.append({"x": ele_x, "y": mount_cy - 65 * esc, "text": "СПРЯТАЛСЯ 5с!", "color": "#FFD166", "life": 28})
     elif cur_level == "winter":
         boss_projectiles.clear()
+        if room_mode == "duel" and net_mode != "solo":
+            projectiles[:] = [pr for pr in projectiles if pr.get("team") == p.get("team")]
+            for i_e, en in enumerate(players):
+                if en.get("team") != p.get("team") and en["hp"] > 0:
+                    ex_e, egy_e = get_elephant_slot(i_e, len(players), win_w, win_h, current_sc, p=en)
+                    _damage_player(en, 10, ex_e, egy_e - 125 * esc, current_sc, esc, 15)
         for obs in obstacles:
             obs["broken"] = True
         for _ in range(14):
@@ -1285,6 +1352,8 @@ def use_ability_p(p):
             kill_boss_if_dead(bx, by)
     else:
         boss_projectiles.clear()
+        if room_mode == "duel" and net_mode != "solo":
+            projectiles[:] = [pr for pr in projectiles if pr.get("team") == p.get("team")]
         for obs in obstacles:
             obs["broken"] = True
         for _ in range(14):
@@ -1333,6 +1402,7 @@ def shoot_angle_p(p, angle):
             "dmg": w_def["dmg"],
             "hit_boss": False,
             "owner": p["id"],
+            "team": p.get("team", 0),
         })
 
     wp["ammo"] -= 1
@@ -1417,13 +1487,34 @@ def handle_pointer_move(px, py):
 
 
 def _return_to_start_menu():
-    global menu_open, screen_mode, paused, shop_open, game_over
+    global menu_open, screen_mode, paused, shop_open, game_over, can_resume
     lan_stop()
     paused = False
     shop_open = False
     game_over = False
+    can_resume = False
     menu_open = True
     screen_mode = "start_menu"
+
+
+def _open_menu_preserve_game():
+    global menu_open, screen_mode, paused, shop_open, can_resume
+    paused = False
+    shop_open = False
+    can_resume = not game_over
+    menu_open = True
+    screen_mode = "start_menu"
+
+
+def resume_current_game():
+    global menu_open, screen_mode, paused, shop_open, last_tick
+    if not can_resume or game_over:
+        return
+    menu_open = False
+    screen_mode = "playing"
+    paused = False
+    shop_open = False
+    last_tick = time.monotonic()
 
 
 def handle_pointer_down(px, py, button=1):
@@ -1439,12 +1530,17 @@ def handle_pointer_down(px, py, button=1):
 
     if menu_open:
         if screen_mode == "start_menu":
-            if "solo" in ui_boxes and in_box(px, py, ui_boxes["solo"]):
+            if "resume" in ui_boxes and in_box(px, py, ui_boxes["resume"]):
+                resume_current_game()
+            elif "solo" in ui_boxes and in_box(px, py, ui_boxes["solo"]):
                 screen_mode = "level_select"
             elif "lan" in ui_boxes and in_box(px, py, ui_boxes["lan"]):
                 screen_mode = "lan_menu"
             return
         elif screen_mode == "level_select":
+            if "resume" in ui_boxes and in_box(px, py, ui_boxes["resume"]):
+                resume_current_game()
+                return
             if "back" in ui_boxes and in_box(px, py, ui_boxes["back"]):
                 screen_mode = "start_menu"
                 return
@@ -1457,15 +1553,23 @@ def handle_pointer_down(px, py, button=1):
             if "back" in ui_boxes and in_box(px, py, ui_boxes["back"]):
                 screen_mode = "start_menu"
             elif "host" in ui_boxes and in_box(px, py, ui_boxes["host"]):
-                lan_start_host()
+                screen_mode = "lan_host_mode"
             elif "join" in ui_boxes and in_box(px, py, ui_boxes["join"]):
                 screen_mode = "lan_join"
                 lan_start_discovery()
             return
+        elif screen_mode == "lan_host_mode":
+            if "back" in ui_boxes and in_box(px, py, ui_boxes["back"]):
+                screen_mode = "lan_menu"
+            elif "mode_coop" in ui_boxes and in_box(px, py, ui_boxes["mode_coop"]):
+                lan_start_host("coop")
+            elif "mode_duel" in ui_boxes and in_box(px, py, ui_boxes["mode_duel"]):
+                lan_start_host("duel")
+            return
         elif screen_mode == "lan_host_lobby":
             if "back" in ui_boxes and in_box(px, py, ui_boxes["back"]):
                 lan_stop()
-                screen_mode = "lan_menu"
+                screen_mode = "lan_host_mode"
                 return
             if "start" in ui_boxes and in_box(px, py, ui_boxes["start"]):
                 lan_start_coop_game()
@@ -1474,6 +1578,16 @@ def handle_pointer_down(px, py, button=1):
                 k = f"lvl_{lid}"
                 if k in ui_boxes and in_box(px, py, ui_boxes[k]):
                     cur_level = lid
+                    lan_broadcast_lobby()
+                    return
+            for k, box in ui_boxes.items():
+                if k.startswith("team_") and in_box(px, py, box):
+                    t_pid = int(k[5:])
+                    with net_lock:
+                        for pl in players:
+                            if pl["id"] == t_pid:
+                                pl["team"] = 1 - pl.get("team", 0)
+                                break
                     lan_broadcast_lobby()
                     return
             return
@@ -1532,7 +1646,7 @@ def handle_pointer_down(px, py, button=1):
         return
 
     if in_box(px, py, menu_btn_box):
-        _return_to_start_menu()
+        _open_menu_preserve_game()
         return
 
     if in_box(px, py, shop_btn_box):
@@ -1545,7 +1659,7 @@ def handle_pointer_down(px, py, button=1):
 
     if paused:
         if in_box(px, py, pause_menu_btn_box):
-            _return_to_start_menu()
+            _open_menu_preserve_game()
         else:
             paused = False
         return
@@ -1574,6 +1688,9 @@ def handle_key_down(key):
 
     if menu_open:
         if screen_mode == "start_menu":
+            if key == "escape" and can_resume and not game_over:
+                resume_current_game()
+                return True
             if key in ("1", "enter", "numpadenter"):
                 screen_mode = "level_select"
                 return True
@@ -1600,17 +1717,28 @@ def handle_key_down(key):
                 screen_mode = "start_menu"
                 return True
             elif key == "1":
-                lan_start_host()
+                screen_mode = "lan_host_mode"
                 return True
             elif key == "2":
                 screen_mode = "lan_join"
                 lan_start_discovery()
                 return True
             return False
+        elif screen_mode == "lan_host_mode":
+            if key == "escape":
+                screen_mode = "lan_menu"
+                return True
+            elif key == "1":
+                lan_start_host("coop")
+                return True
+            elif key == "2":
+                lan_start_host("duel")
+                return True
+            return False
         elif screen_mode == "lan_host_lobby":
             if key == "escape":
                 lan_stop()
-                screen_mode = "lan_menu"
+                screen_mode = "lan_host_mode"
                 return True
             elif key in ("enter", "numpadenter", "spacebar"):
                 lan_start_coop_game()
@@ -1823,6 +1951,10 @@ def draw_rounded_rect(surf, x1, y1, x2, y2, r, fill=None, outline=None, width=2)
 
 
 def draw_oval(surf, x1, y1, x2, y2, fill=None, outline=None, width=1.5):
+    if x1 > x2:
+        x1, x2 = x2, x1
+    if y1 > y2:
+        y1, y2 = y2, y1
     H = surf["h"]
     w = max(1.0, x2 - x1)
     h = max(1.0, y2 - y1)
@@ -1836,6 +1968,10 @@ def draw_oval(surf, x1, y1, x2, y2, fill=None, outline=None, width=1.5):
 
 
 def draw_dashed_oval(surf, x1, y1, x2, y2, color, width=2, segments=20):
+    if x1 > x2:
+        x1, x2 = x2, x1
+    if y1 > y2:
+        y1, y2 = y2, y1
     H = surf["h"]
     cx_e = (x1 + x2) / 2.0
     cy_e = (y1 + y2) / 2.0
@@ -1852,6 +1988,11 @@ def draw_dashed_oval(surf, x1, y1, x2, y2, color, width=2, segments=20):
 
 
 def draw_arc_shape(surf, x1, y1, x2, y2, start_deg, extent_deg, fill=None, outline=None, width=2, stroke_only=False):
+    if x1 > x2:
+        x1, x2 = x2, x1
+        start_deg = 180.0 - (start_deg + extent_deg)
+    if y1 > y2:
+        y1, y2 = y2, y1
     H = surf["h"]
     cx_e = (x1 + x2) / 2.0
     cy_e = (y1 + y2) / 2.0
@@ -2188,6 +2329,92 @@ def draw_boss(surf, W, horizon_y, ground_y, sc):
         if warn:
             draw_text(surf, hx - 6 * sc, hy - 86 * sc, "РЫВОК!", max(12, int(15 * sc)), "#FF4D6D")
 
+    elif k == "wyvern":
+        bx = boss["x"] * W
+        by = boss["y"] * horizon_y
+        u = 2.45 * sc
+        wing = math.sin(boss["phase"] * 2.3) * 18 * u
+
+        body_col = "#FF8FA3" if flash else "#4A202A"
+        wing_col = "#FFB3C1" if flash else "#D94E28"
+        line_col = "#1A0D10"
+
+        # Хвост с жалом
+        draw_smooth_line(surf, [(bx + 14 * u, by + 2 * u), (bx + 28 * u, by + 6 * u), (bx + 36 * u, by - 4 * u)], max(3, 5 * u), body_col)
+        draw_poly(surf, [(bx + 33 * u, by - 8 * u), (bx + 42 * u, by - 6 * u), (bx + 36 * u, by + 1 * u)], fill="#FF9F1C", outline=line_col)
+        # Дальнее крыло
+        draw_poly(surf, [(bx - 2 * u, by - 4 * u), (bx + 18 * u, by - wing - 14 * u), (bx + 22 * u, by - wing * 0.4)], fill=wing_col, outline=line_col, width=ow)
+        # Тело и шипы
+        draw_oval(surf, bx - 16 * u, by - 9 * u, bx + 17 * u, by + 10 * u, fill=body_col, outline=line_col, width=ow)
+        for sx in (-6, 2, 9):
+            draw_poly(surf, [(bx + sx * u, by - 8 * u), (bx + (sx + 3) * u, by - 14 * u), (bx + (sx + 5) * u, by - 8 * u)], fill="#FF9F1C", outline=line_col)
+        # Голова, рога, пасть, глаз
+        draw_oval(surf, bx - 24 * u, by - 13 * u, bx - 7 * u, by + 3 * u, fill=body_col, outline=line_col, width=ow)
+        draw_poly(surf, [(bx - 13 * u, by - 11 * u), (bx - 4 * u, by - 20 * u), (bx - 8 * u, by - 9 * u)], fill="#FFD166", outline=line_col)
+        draw_poly(surf, [(bx - 21 * u, by - 6 * u), (bx - 32 * u, by - 3 * u), (bx - 22 * u, by + 2 * u)], fill="#7B241C", outline=line_col, width=1.4)
+        draw_oval(surf, bx - 19 * u, by - 9 * u, bx - 14 * u, by - 4 * u, fill="#FFBE0B", outline="#FFFFFF")
+        # Переднее крыло
+        draw_poly(surf, [(bx - 4 * u, by), (bx + 14 * u, by - wing * 1.15 - 6 * u), (bx + 16 * u, by - wing * 0.3 + 4 * u)], fill=body_col, outline=line_col, width=ow)
+        if boss["state"] == "swoop_warn":
+            draw_text(surf, bx, by - 26 * u, "ПИКЕ!", max(12, int(15 * sc)), "#FF4D6D")
+
+    elif k == "rhino":
+        hx = boss["x"] * W
+        hy = ground_y - 34 * sc
+        warn = (boss["state"] == "warn")
+        body_col = "#FF8FA3" if flash else ("#B5334A" if warn else "#6C757D")
+        plate_col = "#FFB3C1" if flash else ("#801F32" if warn else "#495057")
+
+        draw_oval(surf, hx - 66 * sc, ground_y - 6 * sc, hx + 66 * sc, ground_y + 12 * sc, fill=LEVELS[cur_level]["shadow_color"])
+        step = math.sin(boss["phase"] * 2.3) * 10 * sc
+        for lx, off in [(-38, step), (-14, -step), (18, step), (40, -step)]:
+            ry1 = hy + 10 * sc + min(0.0, off * 0.4)
+            ry2 = ground_y + 4 * sc + min(0.0, off * 0.4)
+            draw_rect(surf, hx + lx * sc - 9 * sc, ry1, 18 * sc, max(1.0, ry2 - ry1), fill=plate_col, outline="#212529", width=ow)
+        # Хвост
+        draw_smooth_line(surf, [(hx + 54 * sc, hy - 4 * sc), (hx + 68 * sc, hy + 10 * sc)], max(2, 4 * sc), "#212529")
+        # Бронированное тело
+        draw_oval(surf, hx - 56 * sc, hy - 36 * sc, hx + 58 * sc, hy + 24 * sc, fill=body_col, outline="#212529", width=ow)
+        draw_arc_shape(surf, hx - 22 * sc, hy - 36 * sc, hx + 24 * sc, hy + 20 * sc, 200, 140, outline="#212529", width=ow, stroke_only=True)
+        # Голова и два рога
+        draw_oval(surf, hx - 82 * sc, hy - 26 * sc, hx - 26 * sc, hy + 18 * sc, fill=body_col, outline="#212529", width=ow)
+        draw_poly(surf, [(hx - 48 * sc, hy - 24 * sc), (hx - 42 * sc, hy - 38 * sc), (hx - 35 * sc, hy - 24 * sc)], fill=plate_col, outline="#212529")
+        # Большой и малый рог
+        draw_poly(surf, [(hx - 80 * sc, hy - 4 * sc), (hx - 104 * sc, hy - 34 * sc), (hx - 66 * sc, hy - 14 * sc)], fill="#FFFCE6", outline="#343A40", width=ow)
+        draw_poly(surf, [(hx - 64 * sc, hy - 10 * sc), (hx - 74 * sc, hy - 28 * sc), (hx - 54 * sc, hy - 15 * sc)], fill="#EAE2B7", outline="#343A40", width=1.4)
+        # Глаз
+        draw_oval(surf, hx - 60 * sc, hy - 16 * sc, hx - 50 * sc, hy - 7 * sc, fill="#FFBE0B", outline="#111111", width=1.4)
+        draw_oval(surf, hx - 58 * sc, hy - 14 * sc, hx - 53 * sc, hy - 9 * sc, fill="#D62828")
+        if warn:
+            draw_text(surf, hx - 14 * sc, hy - 50 * sc, "ТАРАН!", max(12, int(15 * sc)), "#FF4D6D")
+
+    elif k == "polar_bear":
+        hx = boss["x"] * W
+        hy = ground_y - 38 * sc
+        warn = (boss["state"] == "warn")
+        fur_col = "#FF8FA3" if flash else ("#E63946" if warn else "#F8F9FA")
+        shade_col = "#FFB3C1" if flash else ("#A81D2B" if warn else "#C8DCEB")
+        line_col = "#1D3557"
+
+        draw_oval(surf, hx - 64 * sc, ground_y - 6 * sc, hx + 64 * sc, ground_y + 12 * sc, fill=LEVELS[cur_level]["shadow_color"])
+        step = math.sin(boss["phase"] * 2.1) * 11 * sc
+        for lx, off in [(-36, step), (-14, -step), (18, step), (40, -step)]:
+            ry1 = hy + 10 * sc + min(0.0, off * 0.4)
+            ry2 = ground_y + 4 * sc + min(0.0, off * 0.4)
+            draw_rect(surf, hx + lx * sc - 10 * sc, ry1, 20 * sc, max(1.0, ry2 - ry1), fill=shade_col, outline=line_col, width=ow)
+        # Ледяные шипы на спине
+        for sx, h_sp in [(-24, 20), (-2, 26), (20, 18)]:
+            draw_poly(surf, [(hx + (sx - 10) * sc, hy - 28 * sc), (hx + sx * sc, hy - (28 + h_sp) * sc), (hx + (sx + 10) * sc, hy - 28 * sc)], fill="#4CC9F0", outline="#1D3557", width=1.4)
+        # Туловище и голова
+        draw_oval(surf, hx - 54 * sc, hy - 34 * sc, hx + 56 * sc, hy + 24 * sc, fill=fur_col, outline=line_col, width=ow)
+        draw_oval(surf, hx - 78 * sc, hy - 36 * sc, hx - 26 * sc, hy + 10 * sc, fill=fur_col, outline=line_col, width=ow)
+        draw_oval(surf, hx - 50 * sc, hy - 42 * sc, hx - 36 * sc, hy - 28 * sc, fill=shade_col, outline=line_col, width=1.4)
+        draw_oval(surf, hx - 86 * sc, hy - 18 * sc, hx - 56 * sc, hy + 6 * sc, fill=shade_col, outline=line_col, width=1.4)
+        draw_oval(surf, hx - 86 * sc, hy - 15 * sc, hx - 76 * sc, hy - 6 * sc, fill="#1D3557")
+        draw_oval(surf, hx - 62 * sc, hy - 26 * sc, hx - 53 * sc, hy - 18 * sc, fill="#00F5D4", outline="#1D3557", width=1.3)
+        if warn:
+            draw_text(surf, hx - 12 * sc, hy - 58 * sc, "РЫВОК!", max(12, int(15 * sc)), "#FF4D6D")
+
     else:
         hx = boss["x"] * W
         pounce = math.sin((0.78 - boss["x"]) / 0.64 * math.pi) * 26 * sc if boss["state"] == "charge" else 0.0
@@ -2255,41 +2482,61 @@ def draw_boss_projectiles(surf, sc):
         elif pk == "shockwave":
             draw_arc_shape(surf, x - 24 * sc, y - 26 * sc, x + 22 * sc, y + 22 * sc, 30, 130, fill="#D4A338", outline="#FFF3B0", width=max(2, 2.5 * sc))
             draw_arc_shape(surf, x - 14 * sc, y - 16 * sc, x + 16 * sc, y + 16 * sc, 30, 130, fill="#E8C67D")
+        elif pk == "fireball":
+            r = 13 * sc
+            draw_oval(surf, x - r * 1.2, y - r * 1.2, x + r * 1.2, y + r * 1.2, fill="#FF6B35", outline="#FFD166", width=max(1.5, 2 * sc))
+            draw_oval(surf, x - r * 0.55, y - r * 0.55, x + r * 0.55, y + r * 0.55, fill="#FFF3B0")
+        elif pk == "ice_shard":
+            ang = math.atan2(bp["vy"], bp["vx"])
+            ca, sa = math.cos(ang), math.sin(ang)
+            px, py = -sa * 6 * sc, ca * 6 * sc
+            draw_poly(
+                surf,
+                [(x + ca * 17 * sc, y + sa * 17 * sc), (x - ca * 12 * sc + px, y - sa * 12 * sc + py), (x - ca * 16 * sc, y - sa * 16 * sc), (x - ca * 12 * sc - px, y - sa * 12 * sc - py)],
+                fill="#4CC9F0", outline="#FFFFFF", width=1.6,
+            )
+        elif pk == "horn_rock":
+            r = 14 * sc
+            draw_poly(
+                surf,
+                [(x - r, y + r * 0.5), (x - r * 0.6, y - r), (x + r * 0.4, y - r * 0.9), (x + r, y - r * 0.1), (x + r * 0.7, y + r * 0.8)],
+                fill="#8D6E63", outline="#3E2723", width=max(1.5, 2 * sc),
+            )
         else:
             r = 12 * sc
             draw_oval(surf, x - r, y - r, x + r, y + r, fill="#5C4033", outline="#2B1E16", width=max(1.5, 2 * sc))
             draw_oval(surf, x - r * 0.4, y - r * 0.4, x + r * 0.2, y + r * 0.2, fill="#8D6E63")
 
 
-def draw_leg(surf, hx, hy, phase, color, sc, p_jump_y=0.0):
+def draw_leg(surf, hx, hy, phase, color, sc, p_jump_y=0.0, dir_f=1):
     if p_jump_y > 2:
         ang1, ang2 = 0.45, -0.35
     else:
         ang1 = math.sin(phase) * 0.55
         ang2 = ang1 - max(0.0, -math.cos(phase)) * 0.75
-    kx, ky = hx + math.sin(ang1) * 30 * sc, hy + math.cos(ang1) * 30 * sc
-    fx, fy = kx + math.sin(ang2) * 28 * sc, ky + math.cos(ang2) * 28 * sc
+    kx, ky = hx + math.sin(ang1) * 30 * sc * dir_f, hy + math.cos(ang1) * 30 * sc
+    fx, fy = kx + math.sin(ang2) * 28 * sc * dir_f, ky + math.cos(ang2) * 28 * sc
     draw_smooth_line(surf, [(hx, hy), (kx, ky), (fx, fy)], 25 * sc, "#4A4238")
     draw_smooth_line(surf, [(hx, hy), (kx, ky), (fx, fy)], 20 * sc, color)
     return fx, fy
 
 
-def draw_rider(surf, rx, ry, sc, p):
+def draw_rider(surf, rx, ry, sc, p, dir_f=1):
     ow = max(1.2, 2 * sc)
     aim = p["aim_angle"]
     scarf = p.get("scarf", "#C0392B")
 
-    draw_arc_shape(surf, rx - 28 * sc, ry - 6 * sc, rx + 28 * sc, ry + 26 * sc, 0, 180, fill=scarf, outline="#3D2B1F", width=ow)
-    draw_smooth_line(surf, [(rx - 2 * sc, ry + 2 * sc), (rx + 6 * sc, ry + 16 * sc), (rx + 1 * sc, ry + 28 * sc)], 9 * sc, "#3D5A80")
-    draw_oval(surf, rx - 4 * sc, ry + 24 * sc, rx + 9 * sc, ry + 33 * sc, fill="#4A2E1B")
-    draw_poly(surf, [(rx - 11 * sc, ry + 4 * sc), (rx + 10 * sc, ry + 4 * sc), (rx + 8 * sc, ry - 26 * sc), (rx - 10 * sc, ry - 26 * sc)], fill="#E0C097", outline="#5C4033", width=ow)
-    draw_oval(surf, rx - 9 * sc, ry - 45 * sc, rx + 11 * sc, ry - 25 * sc, fill="#F5CBA7", outline="#5C4033", width=ow)
+    draw_arc_shape(surf, rx - 28 * sc * dir_f, ry - 6 * sc, rx + 28 * sc * dir_f, ry + 26 * sc, 0, 180, fill=scarf, outline="#3D2B1F", width=ow)
+    draw_smooth_line(surf, [(rx - 2 * sc * dir_f, ry + 2 * sc), (rx + 6 * sc * dir_f, ry + 16 * sc), (rx + 1 * sc * dir_f, ry + 28 * sc)], 9 * sc, "#3D5A80")
+    draw_oval(surf, rx - 4 * sc * dir_f, ry + 24 * sc, rx + 9 * sc * dir_f, ry + 33 * sc, fill="#4A2E1B")
+    draw_poly(surf, [(rx - 11 * sc * dir_f, ry + 4 * sc), (rx + 10 * sc * dir_f, ry + 4 * sc), (rx + 8 * sc * dir_f, ry - 26 * sc), (rx - 10 * sc * dir_f, ry - 26 * sc)], fill="#E0C097", outline="#5C4033", width=ow)
+    draw_oval(surf, rx - 9 * sc * dir_f, ry - 45 * sc, rx + 11 * sc * dir_f, ry - 25 * sc, fill="#F5CBA7", outline="#5C4033", width=ow)
     eye_dx = 4 * sc if math.cos(aim) >= 0 else -4 * sc
     draw_oval(surf, rx + eye_dx - 1.5 * sc, ry - 37 * sc, rx + eye_dx + 1.5 * sc, ry - 34 * sc, fill="#222222")
-    draw_oval(surf, rx - 17 * sc, ry - 46 * sc, rx + 19 * sc, ry - 39 * sc, fill="#C29B61", outline="#5C4033", width=ow)
-    draw_arc_shape(surf, rx - 10 * sc, ry - 56 * sc, rx + 12 * sc, ry - 36 * sc, 0, 180, fill="#D4AE72", outline="#5C4033", width=ow)
+    draw_oval(surf, rx - 17 * sc * dir_f, ry - 46 * sc, rx + 19 * sc * dir_f, ry - 39 * sc, fill="#C29B61", outline="#5C4033", width=ow)
+    draw_arc_shape(surf, rx - 10 * sc * dir_f, ry - 56 * sc, rx + 12 * sc * dir_f, ry - 36 * sc, 0, 180, fill="#D4AE72", outline="#5C4033", width=ow)
 
-    gx = rx + 2 * sc
+    gx = rx + 2 * sc * dir_f
     gy = ry - 18 * sc
     p["gun_x"] = gx
     p["gun_y"] = gy
@@ -2337,12 +2584,14 @@ def draw_rider(surf, rx, ry, sc, p):
             draw_oval(surf, gx2 - r, gy2 - r, gx2 + r, gy2 + r, fill="#FFF275", outline="#FF9F1C", width=max(1, 2 * sc))
 
 
-def draw_elephant(surf, cx, ground_y, phase, sc, p=None, show_label=False):
+def draw_elephant(surf, cx, ground_y, phase, sc, p=None, show_label=False, facing=1):
     if p is None:
         p = get_local_player()
+    d = -1 if facing < 0 else 1
     lvl = LEVELS[cur_level]
     animal = lvl["animal"]
     esc = sc * lvl["scale"]
+    de = esc * d
     mount_cy = ground_y - 80 * esc
 
     jy = p["jump_y"]
@@ -2374,67 +2623,67 @@ def draw_elephant(surf, cx, ground_y, phase, sc, p=None, show_label=False):
         ear_c = "#877E75"
         line_c = "#4A4238"
 
-    draw_leg(surf, cx - 46 * esc, y + 20 * esc, phase + math.pi, dark_c, esc, jy)
-    draw_leg(surf, cx + 40 * esc, y + 20 * esc, phase + 0.7, dark_c, esc, jy)
+    draw_leg(surf, cx - 46 * de, y + 20 * esc, phase + math.pi, dark_c, esc, jy, d)
+    draw_leg(surf, cx + 40 * de, y + 20 * esc, phase + 0.7, dark_c, esc, jy, d)
 
     tail_wave = math.sin(phase * 2) * 7 * esc
-    tx, ty = cx - 104 * esc, y + 8 * esc + tail_wave
-    draw_smooth_line(surf, [(cx - 72 * esc, y - 6 * esc), (cx - 90 * esc, y + 4 * esc), (tx, ty)], max(2, 5 * esc), line_c)
+    tx, ty = cx - 104 * de, y + 8 * esc + tail_wave
+    draw_smooth_line(surf, [(cx - 72 * de, y - 6 * esc), (cx - 90 * de, y + 4 * esc), (tx, ty)], max(2, 5 * esc), line_c)
     draw_oval(surf, tx - 6 * esc, ty - 4 * esc, tx + 4 * esc, ty + 6 * esc, fill=dark_c)
 
-    draw_oval(surf, cx - 80 * esc, y - 48 * esc, cx + 74 * esc, y + 42 * esc, fill=body_c, outline=line_c, width=ow)
+    draw_oval(surf, cx - 80 * de, y - 48 * esc, cx + 74 * de, y + 42 * esc, fill=body_c, outline=line_c, width=ow)
 
     if animal == "mammoth":
         for fx_off in (-55, -30, -5, 20, 42):
-            draw_poly(surf, [(cx + (fx_off - 14) * esc, y + 26 * esc), (cx + fx_off * esc, y + 48 * esc), (cx + (fx_off + 14) * esc, y + 26 * esc)], fill=dark_c)
+            draw_poly(surf, [(cx + (fx_off - 14) * de, y + 26 * esc), (cx + fx_off * de, y + 48 * esc), (cx + (fx_off + 14) * de, y + 26 * esc)], fill=dark_c)
 
     ar = p["armor_lvl"]
     if animal == "indian" and ar == 0:
-        draw_arc_shape(surf, cx - 56 * esc, y - 46 * esc, cx + 44 * esc, y + 18 * esc, 12, 156, fill="#D62828", outline="#FFD166", width=max(1.5, 2.2 * esc))
+        draw_arc_shape(surf, cx - 56 * de, y - 46 * esc, cx + 44 * de, y + 18 * esc, 12, 156, fill="#D62828", outline="#FFD166", width=max(1.5, 2.2 * esc))
 
     if ar > 0:
         a_col = "#A8DADC" if ar == 1 else ("#FFD166" if ar == 2 else "#FF4D6D")
-        draw_arc_shape(surf, cx - 58 * esc, y - 46 * esc, cx + 48 * esc, y + 24 * esc, 10, 160, fill=a_col, outline=line_c, width=ow)
+        draw_arc_shape(surf, cx - 58 * de, y - 46 * esc, cx + 48 * de, y + 24 * esc, 10, 160, fill=a_col, outline=line_c, width=ow)
 
-    draw_rider(surf, cx - 6 * esc, y - 46 * esc, sc, p)
+    draw_rider(surf, cx - 6 * de, y - 46 * esc, sc, p, d)
 
-    f_back = draw_leg(surf, cx - 50 * esc, y + 22 * esc, phase, body_c, esc, jy)
-    f_front = draw_leg(surf, cx + 36 * esc, y + 22 * esc, phase + math.pi + 0.7, body_c, esc, jy)
+    f_back = draw_leg(surf, cx - 50 * de, y + 22 * esc, phase, body_c, esc, jy, d)
+    f_front = draw_leg(surf, cx + 36 * de, y + 22 * esc, phase + math.pi + 0.7, body_c, esc, jy, d)
 
-    draw_oval(surf, cx + 36 * esc, y - 60 * esc, cx + 110 * esc, y + 10 * esc, fill=head_c, outline=line_c, width=ow)
+    draw_oval(surf, cx + 36 * de, y - 60 * esc, cx + 110 * de, y + 10 * esc, fill=head_c, outline=line_c, width=ow)
     if animal == "mammoth":
-        draw_oval(surf, cx + 42 * esc, y - 74 * esc, cx + 96 * esc, y - 34 * esc, fill=head_c, outline=line_c, width=ow)
+        draw_oval(surf, cx + 42 * de, y - 74 * esc, cx + 96 * de, y - 34 * esc, fill=head_c, outline=line_c, width=ow)
     elif animal == "indian":
-        draw_oval(surf, cx + 48 * esc, y - 66 * esc, cx + 94 * esc, y - 38 * esc, fill=head_c, outline=line_c, width=ow)
+        draw_oval(surf, cx + 48 * de, y - 66 * esc, cx + 94 * de, y - 38 * esc, fill=head_c, outline=line_c, width=ow)
 
     tusk_col = "#FFD700" if ar >= 3 else "#FFFCE6"
     if animal == "mammoth":
         tusk_pts = [
-            (cx + 92 * esc, y - 6 * esc), (cx + 132 * esc, y + 6 * esc),
-            (cx + 162 * esc, y - 16 * esc), (cx + 158 * esc, y - 46 * esc),
-            (cx + 148 * esc, y - 18 * esc), (cx + 124 * esc, y - 4 * esc),
-            (cx + 90 * esc, y - 14 * esc),
+            (cx + 92 * de, y - 6 * esc), (cx + 132 * de, y + 6 * esc),
+            (cx + 162 * de, y - 16 * esc), (cx + 158 * de, y - 46 * esc),
+            (cx + 148 * de, y - 18 * esc), (cx + 124 * de, y - 4 * esc),
+            (cx + 90 * de, y - 14 * esc),
         ]
         draw_poly(surf, tusk_pts, fill=tusk_col, outline="#8C826B", width=max(1, 1.8 * esc))
     elif animal == "indian":
-        draw_poly(surf, [(cx + 94 * esc, y - 5 * esc), (cx + 120 * esc, y - 4 * esc), (cx + 112 * esc, y + 4 * esc), (cx + 92 * esc, y + 3 * esc)], fill=tusk_col, outline="#8C826B", width=max(1, 1.3 * esc))
+        draw_poly(surf, [(cx + 94 * de, y - 5 * esc), (cx + 120 * de, y - 4 * esc), (cx + 112 * de, y + 4 * esc), (cx + 92 * de, y + 3 * esc)], fill=tusk_col, outline="#8C826B", width=max(1, 1.3 * esc))
     else:
-        draw_poly(surf, [(cx + 94 * esc, y - 6 * esc), (cx + 138 * esc, y - 8 * esc), (cx + 124 * esc, y + 6 * esc), (cx + 92 * esc, y + 5 * esc)], fill=tusk_col, outline="#8C826B", width=max(1, 1.5 * esc))
+        draw_poly(surf, [(cx + 94 * de, y - 6 * esc), (cx + 138 * de, y - 8 * esc), (cx + 124 * de, y + 6 * esc), (cx + 92 * de, y + 5 * esc)], fill=tusk_col, outline="#8C826B", width=max(1, 1.5 * esc))
 
     tb = math.sin(phase * 2) * 5 * esc
-    trunk_pts = [(cx + 100 * esc, y - 18 * esc), (cx + 124 * esc, y - 8 * esc + tb), (cx + 146 * esc, y - 24 * esc + tb * 1.3), (cx + 156 * esc, y - 48 * esc + tb * 1.6)]
+    trunk_pts = [(cx + 100 * de, y - 18 * esc), (cx + 124 * de, y - 8 * esc + tb), (cx + 146 * de, y - 24 * esc + tb * 1.3), (cx + 156 * de, y - 48 * esc + tb * 1.6)]
     draw_smooth_line(surf, trunk_pts, 21 * esc, line_c)
     draw_smooth_line(surf, trunk_pts, 16 * esc, head_c)
 
     ear_flap = math.sin(phase * 2) * 5 * esc
     if animal == "african":
-        draw_oval(surf, cx + 14 * esc - ear_flap, y - 60 * esc, cx + 70 * esc, y + 12 * esc, fill=ear_c, outline=line_c, width=ow)
+        draw_oval(surf, cx + (14 * esc - ear_flap) * d, y - 60 * esc, cx + 70 * de, y + 12 * esc, fill=ear_c, outline=line_c, width=ow)
     else:
-        draw_oval(surf, cx + 30 * esc - ear_flap * 0.5, y - 48 * esc, cx + 62 * esc, y - 2 * esc, fill=ear_c, outline=line_c, width=ow)
+        draw_oval(surf, cx + (30 * esc - ear_flap * 0.5) * d, y - 48 * esc, cx + 62 * de, y - 2 * esc, fill=ear_c, outline=line_c, width=ow)
 
-    draw_oval(surf, cx + 80 * esc, y - 36 * esc, cx + 92 * esc, y - 24 * esc, fill="#FFFFFF", outline=line_c, width=max(1, 1.5 * esc))
-    draw_oval(surf, cx + 85 * esc, y - 33 * esc, cx + 91 * esc, y - 27 * esc, fill="#000000")
-    draw_arc_shape(surf, cx + 80 * esc, y - 18 * esc, cx + 102 * esc, y - 2 * esc, 200, 130, outline=line_c, width=max(1.5, 2 * esc), stroke_only=True)
+    draw_oval(surf, cx + 80 * de, y - 36 * esc, cx + 92 * de, y - 24 * esc, fill="#FFFFFF", outline=line_c, width=max(1, 1.5 * esc))
+    draw_oval(surf, cx + 85 * de, y - 33 * esc, cx + 91 * de, y - 27 * esc, fill="#000000")
+    draw_arc_shape(surf, cx + 80 * de, y - 18 * esc, cx + 102 * de, y - 2 * esc, 200, 130, outline=line_c, width=max(1.5, 2 * esc), stroke_only=True)
 
     aa = p["ability_active"]
     sh_t = p["shield_timer"]
@@ -2447,9 +2696,10 @@ def draw_elephant(surf, cx, ground_y, phase, sc, p=None, show_label=False):
         draw_oval(surf, cx - 105 * esc, y - 80 * esc, cx + 132 * esc, y + 72 * esc, outline=sh_col, width=max(2.5, 3.2 * sc))
 
     if show_label:
-        lbl_txt = f"{p['name']} ({p['down_timer']:.0f}с)" if is_down else p["name"]
+        tm_tag = (" [А]" if p.get("team", 0) == 0 else " [Б]") if (room_mode == "duel" and net_mode != "solo") else ""
+        lbl_txt = f"{p['name']}{tm_tag} ({p['down_timer']:.0f}с)" if (is_down and room_mode != "duel") else (f"{p['name']}{tm_tag}" if not is_down else f"{p['name']} ✖")
         lbl_col = "#FF6B6B" if is_down else ("#7AE582" if p["id"] == local_pid else "#FFD166")
-        draw_text(surf, cx - 4 * esc, y - 102 * esc, lbl_txt, max(10, int(11 * sc)), lbl_col)
+        draw_text(surf, cx - 4 * de, y - 102 * esc, lbl_txt, max(10, int(11 * sc)), lbl_col)
 
     if net_mode != "client" and not menu_open and not (net_mode == "solo" and (paused or shop_open)) and not game_over and jy == 0 and random.random() < 0.35:
         fx, fy = random.choice([f_back, f_front])
@@ -2543,26 +2793,43 @@ def _draw_back_btn(surf, x1, y1, sc, label="НАЗАД"):
 
 
 def draw_start_menu(surf, W, H, sc):
+    has_res = (can_resume and not game_over)
     pw = min(W - 30 * sc, 450 * sc)
-    ph = min(H - 50 * sc, 290 * sc)
+    ph = min(H - 36 * sc, (340 if has_res else 290) * sc)
     x1, y1 = W / 2 - pw / 2, H / 2 - ph / 2
     x2, y2 = W / 2 + pw / 2, H / 2 + ph / 2
 
     draw_rounded_rect(surf, x1, y1, x2, y2, 20 * sc, fill="#241812", outline="#E9C46A", width=3)
-    draw_text(surf, W / 2, y1 + 38 * sc, "СЛОН В САВАННЕ 2D", max(18, int(22 * sc)), "#FFD166")
-    draw_text(surf, W / 2, y1 + 66 * sc, "Выберите режим игры", max(10, int(12 * sc)), "#D8C3A5")
+    draw_text(surf, W / 2, y1 + 34 * sc, "СЛОН В САВАННЕ 2D", max(18, int(22 * sc)), "#FFD166")
+    draw_text(surf, W / 2, y1 + 60 * sc, "Выберите режим игры", max(10, int(12 * sc)), "#D8C3A5")
 
     bw = pw - 44 * sc
-    bh = 74 * sc
     bx1, bx2 = W / 2 - bw / 2, W / 2 + bw / 2
+    cur_y = y1 + 82 * sc
+    if has_res:
+        bh_r = 62 * sc
+        r_y1, r_y2 = cur_y, cur_y + bh_r
+        ui_boxes["resume"] = (bx1, r_y1, bx2, r_y2)
+        draw_rounded_rect(surf, bx1, r_y1, bx2, r_y2, 14 * sc, fill="#D97706", outline="#FFF3B0", width=2.2)
+        draw_text(surf, W / 2, r_y1 + bh_r * 0.36, "ВЕРНУТЬСЯ В ИГРУ", max(14, int(16 * sc)), "#FFFFFF")
+        lvl_t = LEVELS.get(cur_level, {}).get("title", "Саванна")
+        sub_t = f"{lvl_t} • Счёт: {score}" if net_mode == "solo" else f"{lvl_t} (Сеть) • Счёт: {score}"
+        draw_text(surf, W / 2, r_y1 + bh_r * 0.72, sub_t, max(9, int(10 * sc)), "#FFF8E7")
+        cur_y = r_y2 + 12 * sc
+        bh = 62 * sc
+        gap = 12 * sc
+    else:
+        cur_y = y1 + 92 * sc
+        bh = 74 * sc
+        gap = 16 * sc
 
-    s_y1, s_y2 = y1 + 92 * sc, y1 + 92 * sc + bh
+    s_y1, s_y2 = cur_y, cur_y + bh
     ui_boxes["solo"] = (bx1, s_y1, bx2, s_y2)
     draw_rounded_rect(surf, bx1, s_y1, bx2, s_y2, 14 * sc, fill="#2A9D8F", outline="#FFFFFF", width=2)
     draw_text(surf, W / 2, s_y1 + bh * 0.36, "1. ОДИНОЧНАЯ ИГРА", max(14, int(16 * sc)), "#FFFFFF")
     draw_text(surf, W / 2, s_y1 + bh * 0.72, "3 карты • Боссы • Улучшения", max(9, int(10 * sc)), "#E0FBFC")
 
-    l_y1, l_y2 = s_y2 + 16 * sc, s_y2 + 16 * sc + bh
+    l_y1, l_y2 = s_y2 + gap, s_y2 + gap + bh
     ui_boxes["lan"] = (bx1, l_y1, bx2, l_y2)
     draw_rounded_rect(surf, bx1, l_y1, bx2, l_y2, 14 * sc, fill="#1D3557", outline="#FFD166", width=2)
     draw_text(surf, W / 2, l_y1 + bh * 0.36, "2. ИГРА С ДРУЗЬЯМИ (Wi-Fi)", max(14, int(16 * sc)), "#FFD166")
@@ -2599,23 +2866,53 @@ def draw_lan_menu(surf, W, H, sc):
         draw_text(surf, W / 2, y2 - 14 * sc, lan_status, max(9, int(10 * sc)), "#FF6B6B")
 
 
-def draw_lan_host_lobby(surf, W, H, sc):
-    pw = min(W - 26 * sc, 520 * sc)
-    ph = min(H - 40 * sc, 345 * sc)
+def draw_lan_host_mode(surf, W, H, sc):
+    pw = min(W - 30 * sc, 470 * sc)
+    ph = min(H - 50 * sc, 295 * sc)
     x1, y1 = W / 2 - pw / 2, H / 2 - ph / 2
     x2, y2 = W / 2 + pw / 2, H / 2 + ph / 2
 
     draw_rounded_rect(surf, x1, y1, x2, y2, 18 * sc, fill="#241812", outline="#7AE582", width=2.8)
+    _draw_back_btn(surf, x1, y1, sc)
+    draw_text(surf, W / 2 + 24 * sc, y1 + 30 * sc, "РЕЖИМ КОМНАТЫ", max(15, int(18 * sc)), "#7AE582")
+    draw_text(surf, W / 2, y1 + 60 * sc, "Выберите, как будете играть с друзьями", max(9, int(10 * sc)), "#D8C3A5")
+
+    bw = pw - 44 * sc
+    bh = 76 * sc
+    bx1, bx2 = W / 2 - bw / 2, W / 2 + bw / 2
+
+    c_y1, c_y2 = y1 + 86 * sc, y1 + 86 * sc + bh
+    ui_boxes["mode_coop"] = (bx1, c_y1, bx2, c_y2)
+    draw_rounded_rect(surf, bx1, c_y1, bx2, c_y2, 14 * sc, fill="#2A9D8F", outline="#FFFFFF", width=2)
+    draw_text(surf, W / 2, c_y1 + bh * 0.36, "1. ПРОСТО ИГРАТЬ И БЕГАТЬ", max(14, int(16 * sc)), "#FFFFFF")
+    draw_text(surf, W / 2, c_y1 + bh * 0.72, "Вместе бежим по карте, бьём птиц и боссов", max(9, int(10 * sc)), "#E0FBFC")
+
+    d_y1, d_y2 = c_y2 + 16 * sc, c_y2 + 16 * sc + bh
+    ui_boxes["mode_duel"] = (bx1, d_y1, bx2, d_y2)
+    draw_rounded_rect(surf, bx1, d_y1, bx2, d_y2, 14 * sc, fill="#9B2226", outline="#FFD166", width=2)
+    draw_text(surf, W / 2, d_y1 + bh * 0.36, "2. ДУЭЛЬ (1 НА 1 ИЛИ 2 НА 2)", max(14, int(16 * sc)), "#FFD166")
+    draw_text(surf, W / 2, d_y1 + bh * 0.72, "Команда А против Команды Б • Перестрелка слонов!", max(9, int(10 * sc)), "#FFE5EC")
+
+
+def draw_lan_host_lobby(surf, W, H, sc):
+    pw = min(W - 26 * sc, 530 * sc)
+    ph = min(H - 36 * sc, 355 * sc)
+    x1, y1 = W / 2 - pw / 2, H / 2 - ph / 2
+    x2, y2 = W / 2 + pw / 2, H / 2 + ph / 2
+
+    is_duel = (room_mode == "duel")
+    draw_rounded_rect(surf, x1, y1, x2, y2, 18 * sc, fill="#241812", outline="#FF6B6B" if is_duel else "#7AE582", width=2.8)
     _draw_back_btn(surf, x1, y1, sc, "ВЫЙТИ")
-    draw_text(surf, W / 2 + 24 * sc, y1 + 28 * sc, "КОМНАТА СОЗДАНА", max(15, int(18 * sc)), "#7AE582")
+    title_txt = "ДУЭЛЬ 1х1 / 2х2" if is_duel else "КООПЕРАТИВ (БЕГ)"
+    draw_text(surf, W / 2 + 24 * sc, y1 + 28 * sc, title_txt, max(15, int(18 * sc)), "#FFD166" if is_duel else "#7AE582")
 
-    draw_rounded_rect(surf, x1 + 20 * sc, y1 + 52 * sc, x2 - 20 * sc, y1 + 88 * sc, 10 * sc, fill="#1D3557", outline="#4CC9F0", width=1.6)
-    draw_text(surf, W / 2, y1 + 70 * sc, f"Ваш IP: {host_ip_str}   |   Игроков: {len(players)}/4", max(12, int(14 * sc)), "#FFD166")
+    draw_rounded_rect(surf, x1 + 20 * sc, y1 + 52 * sc, x2 - 20 * sc, y1 + 86 * sc, 10 * sc, fill="#1D3557", outline="#4CC9F0", width=1.6)
+    draw_text(surf, W / 2, y1 + 69 * sc, f"Ваш IP: {host_ip_str}   |   Игроков: {len(players)}/4", max(12, int(14 * sc)), "#FFD166")
 
-    draw_text(surf, W / 2, y1 + 104 * sc, "Выберите карту:", max(10, int(11 * sc)), "#D8C3A5")
+    draw_text(surf, W / 2, y1 + 101 * sc, "Выберите карту:", max(10, int(11 * sc)), "#D8C3A5")
     gap = 8 * sc
     cw = (pw - 40 * sc - gap * 2) / 3
-    ly1, ly2 = y1 + 116 * sc, y1 + 150 * sc
+    ly1, ly2 = y1 + 112 * sc, y1 + 144 * sc
     for idx, lid in enumerate(LEVEL_ORDER):
         cx1 = x1 + 20 * sc + idx * (cw + gap)
         cx2 = cx1 + cw
@@ -2624,15 +2921,21 @@ def draw_lan_host_lobby(surf, W, H, sc):
         draw_rounded_rect(surf, cx1, ly1, cx2, ly2, 9 * sc, fill=LEVELS[lid]["card_bg"], outline="#FFD166" if is_sel else "#543D2E", width=2.4 if is_sel else 1.4)
         draw_text(surf, (cx1 + cx2) / 2, (ly1 + ly2) / 2, f"{idx + 1}. {LEVELS[lid]['title']}", max(10, int(11 * sc)), "#FFD166" if is_sel else "#FFF8E7")
 
-    draw_rounded_rect(surf, x1 + 20 * sc, ly2 + 12 * sc, x2 - 20 * sc, y2 - 64 * sc, 10 * sc, fill="#2B1E16", outline="#543D2E", width=1.4)
+    draw_rounded_rect(surf, x1 + 20 * sc, ly2 + 10 * sc, x2 - 20 * sc, y2 - 62 * sc, 10 * sc, fill="#2B1E16", outline="#543D2E", width=1.4)
     with net_lock:
         plist = list(players)
     for idx, pl in enumerate(plist[:4]):
-        py = ly2 + 30 * sc + idx * 24 * sc
+        py = ly2 + 27 * sc + idx * 24 * sc
         role_txt = " (Хост)" if pl["is_host"] else ""
-        draw_text(surf, x1 + 36 * sc, py, f"Игрок {idx + 1}: {pl['name']}{role_txt}", max(11, int(12 * sc)), pl["scarf"], anchor="w")
+        draw_text(surf, x1 + 34 * sc, py, f"Игрок {idx + 1}: {pl['name']}{role_txt}", max(10, int(11.5 * sc)), pl["scarf"], anchor="w")
+        if is_duel:
+            tm = pl.get("team", 0)
+            tb1 = (x2 - 156 * sc, py - 10 * sc, x2 - 30 * sc, py + 10 * sc)
+            ui_boxes[f"team_{pl['id']}"] = tb1
+            draw_rounded_rect(surf, tb1[0], tb1[1], tb1[2], tb1[3], 6 * sc, fill="#1D3557" if tm == 0 else "#7B241C", outline="#4CC9F0" if tm == 0 else "#FF6B6B", width=1.3)
+            draw_text(surf, (tb1[0] + tb1[2]) / 2, py, "Команда А ⇄" if tm == 0 else "Команда Б ⇄", max(9, int(10 * sc)), "#FFFFFF")
 
-    sb1 = (x1 + 40 * sc, y2 - 52 * sc, x2 - 40 * sc, y2 - 14 * sc)
+    sb1 = (x1 + 40 * sc, y2 - 50 * sc, x2 - 40 * sc, y2 - 12 * sc)
     ui_boxes["start"] = sb1
     draw_rounded_rect(surf, sb1[0], sb1[1], sb1[2], sb1[3], 12 * sc, fill="#2A9D8F", outline="#FFFFFF", width=2)
     draw_text(surf, W / 2, (sb1[1] + sb1[3]) / 2, "НАЧАТЬ ИГРУ [Enter]", max(13, int(15 * sc)), "#FFFFFF")
@@ -2667,7 +2970,8 @@ def draw_lan_join(surf, W, H, sc):
             ui_boxes[f"room_{rm['ip']}"] = (lx, ry1, lx + col_w, ry2)
             draw_rounded_rect(surf, lx, ry1, lx + col_w, ry2, 9 * sc, fill="#1D3557", outline="#7AE582", width=1.8)
             lname = LEVELS.get(rm["level"], {}).get("title", "Саванна")
-            draw_text(surf, lx + 10 * sc, ry1 + 14 * sc, f"{lname} ({rm['count']}/4)", max(10, int(11 * sc)), "#FFD166", anchor="w")
+            rm_tag = "Дуэль" if rm.get("rm") == "duel" else "Кооп"
+            draw_text(surf, lx + 10 * sc, ry1 + 14 * sc, f"{lname} • {rm_tag} ({rm['count']}/4)", max(10, int(11 * sc)), "#FFD166", anchor="w")
             draw_text(surf, lx + 10 * sc, ry1 + 30 * sc, f"IP: {rm['ip']}  [ВОЙТИ]", max(9, int(10 * sc)), "#E0FBFC", anchor="w")
 
     # Правая колонка: ввод IP с экранной цифровой клавиатурой
@@ -2711,14 +3015,16 @@ def draw_lan_client_lobby(surf, W, H, sc):
     _draw_back_btn(surf, x1, y1, sc, "ВЫЙТИ")
     draw_text(surf, W / 2 + 24 * sc, y1 + 30 * sc, "ЛОББИ КОМНАТЫ", max(15, int(18 * sc)), "#4CC9F0")
     lname = LEVELS.get(cur_level, {}).get("title", "Саванна")
-    draw_text(surf, W / 2, y1 + 62 * sc, f"Карта: {lname}", max(12, int(14 * sc)), "#FFD166")
+    rm_txt = "Дуэль 1х1 / 2х2" if room_mode == "duel" else "Кооператив"
+    draw_text(surf, W / 2, y1 + 62 * sc, f"{lname} • {rm_txt}", max(12, int(14 * sc)), "#FFD166")
 
     draw_rounded_rect(surf, x1 + 24 * sc, y1 + 82 * sc, x2 - 24 * sc, y2 - 50 * sc, 10 * sc, fill="#2B1E16", outline="#543D2E", width=1.4)
     with net_lock:
         plist = list(players)
     for idx, pl in enumerate(plist[:4]):
         py = y1 + 104 * sc + idx * 28 * sc
-        draw_text(surf, x1 + 40 * sc, py, f"Игрок {idx + 1}: {pl['name']}", max(11, int(12 * sc)), pl["scarf"], anchor="w")
+        tm_lbl = ("  [Команда А]" if pl.get("team", 0) == 0 else "  [Команда Б]") if room_mode == "duel" else ""
+        draw_text(surf, x1 + 40 * sc, py, f"Игрок {idx + 1}: {pl['name']}{tm_lbl}", max(11, int(12 * sc)), pl["scarf"], anchor="w")
 
     draw_text(surf, W / 2, y2 - 26 * sc, "Ждём, пока хост запустит игру...", max(11, int(12 * sc)), "#7AE582")
 
@@ -2733,6 +3039,9 @@ def draw_menu(surf, W, H, sc):
         return
     if screen_mode == "lan_menu":
         draw_lan_menu(surf, W, H, sc)
+        return
+    if screen_mode == "lan_host_mode":
+        draw_lan_host_mode(surf, W, H, sc)
         return
     if screen_mode == "lan_host_lobby":
         draw_lan_host_lobby(surf, W, H, sc)
@@ -2751,6 +3060,12 @@ def draw_menu(surf, W, H, sc):
 
     draw_rounded_rect(surf, x1, y1, x2, y2, 18 * sc, fill="#241812", outline="#E9C46A", width=3)
     _draw_back_btn(surf, x1, y1, sc)
+    if can_resume and not game_over:
+        rbw, rbh = 96 * sc, 28 * sc
+        rbox = (x2 - 14 * sc - rbw, y1 + 14 * sc, x2 - 14 * sc, y1 + 14 * sc + rbh)
+        ui_boxes["resume"] = rbox
+        draw_rounded_rect(surf, rbox[0], rbox[1], rbox[2], rbox[3], 8 * sc, fill="#D97706", outline="#FFF3B0", width=1.6)
+        draw_text(surf, (rbox[0] + rbox[2]) / 2, (rbox[1] + rbox[3]) / 2, "В ИГРУ", max(10, int(11 * sc)), "#FFFFFF")
 
     f_title = max(16, int(20 * sc))
     f_sub = max(10, int(12 * sc))
@@ -2849,7 +3164,14 @@ def draw_hud(surf, W, H, sc):
     draw_text(surf, W / 2, pad + 14 * sc, f"${p['coins']}", f_val, "#FFD166")
     draw_text(surf, W / 2, pad + 32 * sc, f"Счёт: {score}", f_lbl, "#D8C3A5")
 
-    if boss is not None:
+    if room_mode == "duel" and net_mode != "solo":
+        hp_a = sum(max(0, pl["hp"]) for pl in players if pl.get("team", 0) == 0)
+        hp_b = sum(max(0, pl["hp"]) for pl in players if pl.get("team", 0) == 1)
+        pw_bar = min(W - 40 * sc, 210 * sc)
+        px_b1, py_b1 = W / 2 - pw_bar / 2, pad + top_h + 5 * sc
+        draw_rounded_rect(surf, px_b1, py_b1, px_b1 + pw_bar, py_b1 + 19 * sc, 6 * sc, fill=card_bg, outline="#FFD166", width=1.3)
+        draw_text(surf, W / 2, py_b1 + 9.5 * sc, f"ДУЭЛЬ:  А ({hp_a} HP)  vs  Б ({hp_b} HP)", f_hint, "#FFD166")
+    elif boss is not None:
         bw_bar = min(W - 40 * sc, 280 * sc)
         bx1, by1_b = W / 2 - bw_bar / 2, pad + top_h + 6 * sc
         bx2, by2_b = W / 2 + bw_bar / 2, by1_b + 24 * sc
@@ -2859,7 +3181,8 @@ def draw_hud(surf, W, H, sc):
         draw_rect(surf, bx1 + 6 * sc, by1_b + 13 * sc, (bw_bar - 12 * sc) * ratio, max(1.0, 7 * sc), fill="#FF4D6D")
         draw_text(surf, W / 2, by1_b + 7 * sc, f"{boss['name']}  ({boss['hp']}/{boss['max_hp']})", f_hint, "#FFE5EC")
     else:
-        next_name = LEVEL_BOSSES[cur_level][boss_index % 2]["short"]
+        blist = LEVEL_BOSSES[cur_level]
+        next_name = blist[boss_index % len(blist)]["short"]
         pw_bar = 158 * sc
         px_b1, py_b1 = W / 2 - pw_bar / 2, pad + top_h + 5 * sc
         draw_rounded_rect(surf, px_b1, py_b1, px_b1 + pw_bar, py_b1 + 17 * sc, 6 * sc, fill=card_bg, outline="#8C6D1F", width=1.2)
@@ -2976,9 +3299,16 @@ def draw_hud(surf, W, H, sc):
         draw_text(surf, W / 2, (pmy1 + pmy2) / 2, "В МЕНЮ", f_btn, "#FFFFFF")
 
     if game_over:
-        draw_rounded_rect(surf, W / 2 - 150 * sc, H / 2 - 78 * sc, W / 2 + 150 * sc, H / 2 + 78 * sc, 16 * sc, fill=card_bg, outline="#FF6B6B", width=2.5)
-        draw_text(surf, W / 2, H / 2 - 44 * sc, "СЛОН УСТАЛ!" if len(players) == 1 else "КОМАНДА УСТАЛА!", max(16, int(20 * sc)), "#FF6B6B")
-        draw_text(surf, W / 2, H / 2 - 12 * sc, f"Счёт: {score} | Монеты: ${p['coins']}", f_btn, "#FFF8E7")
+        draw_rounded_rect(surf, W / 2 - 150 * sc, H / 2 - 78 * sc, W / 2 + 150 * sc, H / 2 + 78 * sc, 16 * sc, fill=card_bg, outline="#FFD166" if duel_winner in (0, 1) else "#FF6B6B", width=2.5)
+        if room_mode == "duel" and duel_winner in (0, 1):
+            w_title = "ПОБЕДА КОМАНДЫ А!" if duel_winner == 0 else "ПОБЕДА КОМАНДЫ Б!"
+            my_win = (p.get("team", 0) == duel_winner)
+            sub_res = "ВЫ ПОБЕДИЛИ!" if my_win else "ВЫ ПРОИГРАЛИ"
+            draw_text(surf, W / 2, H / 2 - 44 * sc, w_title, max(15, int(19 * sc)), "#7AE582" if my_win else "#FF6B6B")
+            draw_text(surf, W / 2, H / 2 - 12 * sc, f"{sub_res}  |  Монеты: ${p['coins']}", f_btn, "#FFF8E7")
+        else:
+            draw_text(surf, W / 2, H / 2 - 44 * sc, "СЛОН УСТАЛ!" if len(players) == 1 else "КОМАНДА УСТАЛА!", max(16, int(20 * sc)), "#FF6B6B")
+            draw_text(surf, W / 2, H / 2 - 12 * sc, f"Счёт: {score} | Монеты: ${p['coins']}", f_btn, "#FFF8E7")
         if net_mode == "client":
             restart_btn_box = (0, 0, 0, 0)
             draw_text(surf, W / 2, H / 2 + 12 * sc, "Ждём рестарт от хоста...", f_lbl, "#D8C3A5")
@@ -2999,14 +3329,28 @@ def draw_hud(surf, W, H, sc):
 
 
 def _damage_player(p, dmg, ele_x, y_msg, sc, esc, inv_frames=25):
-    global game_over
+    global game_over, duel_winner
     if p["hp"] <= 0 or is_protected_p(p):
         return
     p["hp"] = max(0, p["hp"] - dmg)
     p["invuln"] = inv_frames
     floating_texts.append({"x": ele_x, "y": y_msg, "text": f"-{dmg} HP", "color": "#FF6B6B", "life": 22})
     if p["hp"] <= 0:
-        if len(players) > 1 and any(pl["hp"] > 0 for pl in players):
+        if room_mode == "duel" and net_mode != "solo":
+            has_a = any(pl.get("team", 0) == 0 for pl in players)
+            has_b = any(pl.get("team", 0) == 1 for pl in players)
+            alive_a = any(pl.get("team", 0) == 0 and pl["hp"] > 0 for pl in players)
+            alive_b = any(pl.get("team", 0) == 1 and pl["hp"] > 0 for pl in players)
+            if has_a and has_b:
+                if not alive_a:
+                    duel_winner = 1
+                    game_over = True
+                elif not alive_b:
+                    duel_winner = 0
+                    game_over = True
+            elif not alive_a and not alive_b:
+                game_over = True
+        elif len(players) > 1 and any(pl["hp"] > 0 for pl in players):
             p["down_timer"] = 8.0
             floating_texts.append({"x": ele_x, "y": y_msg - 20 * sc, "text": "НОКАУТ 8с!", "color": "#FFD166", "life": 26})
         else:
@@ -3068,12 +3412,13 @@ def step_game(W, H):
             _step_bg(dt_scroll=True)
         n_pl = len(players)
         for idx, p in enumerate(players):
-            ex, egy = get_elephant_slot(idx, n_pl, W, H, sc)
+            ex, egy = get_elephant_slot(idx, n_pl, W, H, sc, p=p)
+            d_f = -1 if (room_mode == "duel" and p.get("team", 0) == 1) else 1
             bob = 0 if p["jump_y"] > 0 else math.sin(t * 2) * 6 * esc
             ey = egy - 80 * esc + bob - p["jump_y"] * sc
-            rx = ex - 6 * esc
+            rx = ex - 6 * esc * d_f
             ry = ey - 46 * esc
-            p["gun_x"] = rx + 2 * sc
+            p["gun_x"] = rx + 2 * sc * d_f
             p["gun_y"] = ry - 18 * sc
         return
 
@@ -3108,7 +3453,7 @@ def step_game(W, H):
         if p["flash_timer"] > 0:
             p["flash_timer"] -= 1
 
-        if p["hp"] <= 0 and n_pl > 1:
+        if p["hp"] <= 0 and n_pl > 1 and not (room_mode == "duel" and net_mode != "solo"):
             p["down_timer"] = max(0.0, p["down_timer"] - dt)
             if p["down_timer"] <= 0.0:
                 p["hp"] = max(1, p["max_hp"] // 2)
@@ -3131,15 +3476,17 @@ def step_game(W, H):
                 p["reloading"] = False
                 p["reload_prog"] = 0.0
 
-        ex, egy = get_elephant_slot(idx, n_pl, W, H, sc)
+        ex, egy = get_elephant_slot(idx, n_pl, W, H, sc, p=p)
+        d_f = -1 if (room_mode == "duel" and net_mode != "solo" and p.get("team", 0) == 1) else 1
         bob = 0 if p["jump_y"] > 0 else math.sin(t * 2) * 6 * esc
         ey = egy - 80 * esc + bob - p["jump_y"] * sc
-        p["gun_x"] = (ex - 6 * esc) + 2 * sc
+        p["gun_x"] = (ex - 6 * esc * d_f) + 2 * sc * d_f
         p["gun_y"] = (ey - 46 * esc) - 18 * sc
 
     _step_bg(dt_scroll=True)
 
-    if not (boss and boss["mode"] == "ground"):
+    is_duel = (room_mode == "duel" and net_mode != "solo")
+    if not is_duel and not (boss and boss["mode"] == "ground"):
         obstacle_cd -= 1
         if obstacle_cd <= 0:
             obstacles.append(make_obstacle(1.15))
@@ -3254,11 +3601,26 @@ def step_game(W, H):
                 boss["attack_cd"] -= 1
                 if boss["attack_cd"] <= 0:
                     bx, by = boss["x"] * W, boss["y"] * horizon_y
-                    if boss["kind"] == "eagle" and boss["attacks_done"] >= 2:
+                    if boss["kind"] in ("eagle", "wyvern") and boss["attacks_done"] >= 2:
                         boss["state"] = "swoop_warn"
                         boss["state_timer"] = 24
                         boss["attacks_done"] = 0
                         boss["charge_hit"] = False
+                    elif boss["kind"] == "wyvern" and boss["attacks_done"] == 1:
+                        floating_texts.append({"x": bx, "y": by - 28 * sc, "text": "ОГНЕПАД!", "color": "#FF6B35", "life": 24})
+                        for off_t in (-45 * sc, 45 * sc, 135 * sc):
+                            tx = ele_x + off_t
+                            flight_t = 34.0
+                            grav = 0.34 * sc
+                            vx = (tx - bx) / flight_t
+                            vy = ((ground_y - 16 * sc - by) - 0.5 * grav * flight_t * flight_t) / flight_t
+                            boss_projectiles.append({
+                                "x": bx - 16 * sc, "y": by,
+                                "vx": vx, "vy": vy,
+                                "kind": "fireball", "grav": grav, "bounce": False,
+                            })
+                        boss["attacks_done"] += 1
+                        boss["attack_cd"] = max(44, 62 - boss["tier"] * 4)
                     elif boss["kind"] == "snow_owl" and boss["attacks_done"] >= 2:
                         boss["state"] = "barrage"
                         boss["burst_left"] = 4
@@ -3282,8 +3644,8 @@ def step_game(W, H):
                     else:
                         tx, ty = ele_x + 15 * sc, tgt_mount_cy - 8 * sc
                         ang = math.atan2(ty - by, tx - bx)
-                        spd = (11.0 if boss["kind"] == "condor" else 9.5 + boss["tier"] * 0.8) * sc
-                        offsets = (-0.12, 0.0, 0.12) if boss["kind"] == "snow_owl" else (-0.08, 0.06)
+                        spd = (11.0 if boss["kind"] in ("condor", "wyvern") else 9.5 + boss["tier"] * 0.8) * sc
+                        offsets = (-0.14, 0.0, 0.14) if boss["kind"] in ("snow_owl", "wyvern") else (-0.08, 0.06)
                         for offset in offsets:
                             a = ang + offset
                             boss_projectiles.append({
@@ -3340,6 +3702,32 @@ def step_game(W, H):
                         boss["state"] = "stomp"
                         boss["state_timer"] = 22
                         boss["attacks_done"] += 1
+                    elif boss["kind"] == "rhino" and boss["attacks_done"] == 1:
+                        bx = boss["x"] * W - 68 * sc
+                        by = ground_y - 24 * sc
+                        floating_texts.append({"x": bx, "y": by - 36 * sc, "text": "РОГ!", "color": "#FFD166", "life": 22})
+                        for svx, svy in [(-7.5, -10.5), (-9.8, -8.5), (-12.2, -6.5)]:
+                            boss_projectiles.append({
+                                "x": bx, "y": by,
+                                "vx": (svx - boss["tier"] * 0.4) * sc,
+                                "vy": svy * sc,
+                                "kind": "horn_rock", "grav": 0.42 * sc, "bounce": False,
+                            })
+                        boss["attacks_done"] += 1
+                        boss["attack_cd"] = max(40, 56 - boss["tier"] * 4)
+                    elif boss["kind"] == "polar_bear" and boss["attacks_done"] == 1:
+                        bx = boss["x"] * W - 64 * sc
+                        by = ground_y - 24 * sc
+                        floating_texts.append({"x": bx, "y": by - 40 * sc, "text": "БУРАН!", "color": "#4CC9F0", "life": 22})
+                        spd = (10.2 + boss["tier"] * 0.7) * sc
+                        for vy_off in (0.0, -2.5 * sc, -4.8 * sc):
+                            boss_projectiles.append({
+                                "x": bx, "y": by,
+                                "vx": -spd, "vy": vy_off,
+                                "kind": "ice_shard", "grav": 0.0, "bounce": False,
+                            })
+                        boss["attacks_done"] += 1
+                        boss["attack_cd"] = max(38, 54 - boss["tier"] * 4)
                     elif boss["kind"] == "leopard":
                         boss["state"] = "burst"
                         boss["burst_left"] = 2
@@ -3372,7 +3760,7 @@ def step_game(W, H):
                 if boss["state_timer"] <= 0:
                     boss["state"] = "charge"
             elif boss["state"] == "charge":
-                charge_spd = 0.028 if boss["kind"] == "leopard" else 0.022
+                charge_spd = 0.028 if boss["kind"] == "leopard" else (0.027 if boss["kind"] == "rhino" else (0.025 if boss["kind"] == "polar_bear" else 0.022))
                 boss["x"] -= charge_spd
                 if random.random() < 0.6:
                     dust_particles.append({"x": boss["x"] * W + 30 * sc, "y": ground_y, "r": random.uniform(5, 11) * sc, "life": 12})
@@ -3419,7 +3807,7 @@ def step_game(W, H):
         if bp["x"] < -40 or bp["x"] > W + 40 or bp["y"] < -60 or bp["y"] > H + 40:
             boss_projectiles.remove(bp)
             continue
-        is_ground_proj = bp["kind"] in ("boulder", "snowball", "rock_shot", "shockwave")
+        is_ground_proj = bp["kind"] in ("boulder", "snowball", "rock_shot", "shockwave", "horn_rock", "ice_shard")
         for idx, p in enumerate(active_players):
             if p["hp"] <= 0:
                 continue
@@ -3461,9 +3849,21 @@ def step_game(W, H):
                     spd = random.uniform(2, 5.5) * sc
                     feathers.append({"x": bx, "y": by, "vx": math.cos(ang) * spd, "vy": math.sin(ang) * spd - 2 * sc, "color": b["color"], "life": 20})
                 b.update(make_bird())
-                if boss is None and kills_since_boss >= 30:
+                if not is_duel and boss is None and kills_since_boss >= 30:
                     spawn_boss()
                 if not pr["pierce"]:
+                    hit = True
+                    break
+
+        if not hit and is_duel:
+            for idx_t, tgt in enumerate(active_players):
+                if tgt["hp"] <= 0 or tgt.get("team", 0) == pr.get("team", 0):
+                    continue
+                tex, tegy = get_elephant_slot(idx_t, n_pl, W, H, sc, p=tgt)
+                t_cy = (tegy - 80 * esc) - tgt["jump_y"] * sc
+                if abs(pr["x"] - tex) < 50 * esc and abs(pr["y"] - t_cy) < 52 * esc:
+                    dmg_pvp = pr["dmg"] * 5
+                    _damage_player(tgt, dmg_pvp, tex, t_cy - 50 * esc, sc, esc, 12)
                     hit = True
                     break
 
@@ -3589,11 +3989,12 @@ def render_frame(surf):
     n_pl = len(draw_list)
     slots = []
     for idx, pl in enumerate(draw_list):
-        ex, egy = get_elephant_slot(idx, n_pl, W, H, sc)
-        slots.append((egy, pl, ex))
+        ex, egy = get_elephant_slot(idx, n_pl, W, H, sc, p=pl)
+        d_f = -1 if (room_mode == "duel" and net_mode != "solo" and not menu_open and pl.get("team", 0) == 1) else 1
+        slots.append((egy, pl, ex, d_f))
     slots.sort(key=lambda item: item[0])
-    for egy, pl, ex in slots:
-        draw_elephant(surf, ex, egy, t, sc, pl, show_label=(n_pl > 1))
+    for egy, pl, ex, d_f in slots:
+        draw_elephant(surf, ex, egy, t, sc, pl, show_label=(n_pl > 1), facing=d_f)
 
     for b in birds:
         draw_bird(surf, b["x"] * W, b["y"] * horizon_y, b, sc)
