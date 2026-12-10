@@ -3,15 +3,18 @@ import math
 import os
 import random
 import socket
+import struct
+import tempfile
 import threading
 import time
+import wave
 
 IS_ANDROID = "ANDROID_ARGUMENT" in os.environ
 
 from kivy.config import Config
 if not IS_ANDROID:
     Config.set("graphics", "width", "1024")
-    Config.set("graphics", "height", "640")
+    Config.set("height" if False else "graphics", "height", "640")
     Config.set("input", "mouse", "mouse,multitouch_on_demand")
 
 from kivy.app import App
@@ -20,6 +23,11 @@ from kivy.core.text import Label as CoreLabel
 from kivy.core.window import Window
 from kivy.graphics import Color, Ellipse, Line, Quad, Rectangle, RoundedRectangle, Triangle
 from kivy.uix.widget import Widget
+
+try:
+    from kivy.core.audio import SoundLoader
+except Exception:
+    SoundLoader = None
 
 # === ОРУЖИЕ ===
 WEAPONS = [
@@ -193,12 +201,25 @@ def trigger_shake(frames=8, mag=5.0):
     shake_mag = max(shake_mag, float(mag))
 
 PLAYER_COLORS = ["#C0392B", "#2A9D8F", "#3A86FF", "#F77F00"]
+ANIMAL_TO_LVL = {"african": "savanna", "mammoth": "winter", "indian": "mountains"}
+ELE_ORDER = ["african", "mammoth", "indian"]
+ELE_NAMES = {"african": "Афр. слон", "mammoth": "Мамонт", "indian": "Инд. слон"}
 TCP_PORT = 5055
 UDP_PORT = 5056
+MAX_NET_BUF = 65536
 
 net_mode = "solo"  # solo, host, client
 room_mode = "coop"  # coop, duel
 duel_winner = -1
+duel_score = [0, 0]
+duel_target_wins = 3
+pin_required = False
+room_pin = "1234"
+pin_input = ""
+pending_join_room = None
+sound_enabled = True
+_sfx_cache = {}
+_sfx_ready = False
 local_pid = 0
 next_pid = 1
 net_lock = threading.Lock()
@@ -220,14 +241,146 @@ last_aim_send = 0.0
 net_state_seq = 0
 
 
-def make_player(pid=0, is_host=True, team=None):
-    lvl = LEVELS[cur_level]
+def _write_wav(path, samples, sr=22050):
+    with wave.open(path, "wb") as wf:
+        wf.setnchannels(1)
+        wf.setsampwidth(2)
+        wf.setframerate(sr)
+        frames = bytearray()
+        for v in samples:
+            iv = max(-32767, min(32767, int(v * 32767)))
+            frames.extend(struct.pack("<h", iv))
+        wf.writeframes(bytes(frames))
+
+
+def _gen_sfx_samples(name, sr=22050):
+    out = []
+    if name == "jump":
+        n = int(sr * 0.14)
+        for i in range(n):
+            p = i / n
+            f = 210 + 360 * p
+            out.append(0.32 * (1.0 - p) * math.sin(2 * math.pi * f * (i / sr)))
+    elif name == "spear":
+        n = int(sr * 0.14)
+        for i in range(n):
+            p = i / n
+            f = 520 - 300 * p
+            out.append(0.28 * (1.0 - p) * (0.6 * math.sin(2 * math.pi * f * (i / sr)) + 0.4 * random.uniform(-1, 1)))
+    elif name == "bow":
+        n = int(sr * 0.12)
+        for i in range(n):
+            p = i / n
+            f = 680 - 360 * p
+            out.append(0.30 * (1.0 - p) * math.sin(2 * math.pi * f * (i / sr)))
+    elif name == "rifle":
+        n = int(sr * 0.11)
+        for i in range(n):
+            p = i / n
+            env = (1.0 - p) ** 2
+            out.append(0.45 * env * (0.5 * math.sin(2 * math.pi * 160 * (i / sr)) + 0.5 * random.uniform(-1, 1)))
+    elif name == "shotgun":
+        n = int(sr * 0.22)
+        for i in range(n):
+            p = i / n
+            env = (1.0 - p) ** 1.6
+            out.append(0.55 * env * (0.4 * math.sin(2 * math.pi * 95 * (i / sr)) + 0.6 * random.uniform(-1, 1)))
+    elif name == "boomerang":
+        n = int(sr * 0.24)
+        for i in range(n):
+            p = i / n
+            env = math.sin(math.pi * p) * (0.6 + 0.4 * math.sin(2 * math.pi * 14 * p))
+            out.append(0.28 * env * math.sin(2 * math.pi * 340 * (i / sr)))
+    elif name == "rocket":
+        n = int(sr * 0.22)
+        for i in range(n):
+            p = i / n
+            f = 180 + 260 * p
+            out.append(0.36 * (1.0 - p * 0.7) * (0.4 * math.sin(2 * math.pi * f * (i / sr)) + 0.6 * random.uniform(-1, 1)))
+    elif name == "boom":
+        n = int(sr * 0.34)
+        for i in range(n):
+            p = i / n
+            env = (1.0 - p) ** 1.5
+            f = 120 - 80 * p
+            out.append(0.65 * env * (0.5 * math.sin(2 * math.pi * f * (i / sr)) + 0.5 * random.uniform(-1, 1)))
+    elif name == "coin":
+        n = int(sr * 0.15)
+        for i in range(n):
+            p = i / n
+            f = 880 if p < 0.4 else 1320
+            out.append(0.26 * (1.0 - p * 0.8) * math.sin(2 * math.pi * f * (i / sr)))
+    elif name == "hit":
+        n = int(sr * 0.14)
+        for i in range(n):
+            p = i / n
+            out.append(0.45 * (1.0 - p) * math.sin(2 * math.pi * (150 - 90 * p) * (i / sr)))
+    elif name == "boss":
+        n = int(sr * 0.36)
+        for i in range(n):
+            p = i / n
+            f = 180 if int(p * 4) % 2 == 0 else 240
+            out.append(0.35 * (1.0 - p * 0.4) * math.sin(2 * math.pi * f * (i / sr)))
+    else:  # roar
+        n = int(sr * 0.28)
+        for i in range(n):
+            p = i / n
+            f = 140 - 65 * p
+            out.append(0.42 * (1.0 - p) * (0.65 * math.sin(2 * math.pi * f * (i / sr)) + 0.35 * random.uniform(-1, 1)))
+    return out
+
+
+def _ensure_sfx():
+    global _sfx_ready
+    if _sfx_ready:
+        return
+    _sfx_ready = True
+    if SoundLoader is None:
+        return
+    try:
+        sfx_dir = os.path.join(tempfile.gettempdir(), "ele_savanna_sfx")
+        os.makedirs(sfx_dir, exist_ok=True)
+        for name in ("jump", "spear", "bow", "rifle", "shotgun", "boomerang", "rocket", "boom", "coin", "hit", "boss", "roar"):
+            path = os.path.join(sfx_dir, f"{name}.wav")
+            if not os.path.exists(path):
+                _write_wav(path, _gen_sfx_samples(name))
+            snd = SoundLoader.load(path)
+            if snd is not None:
+                _sfx_cache[name] = snd
+    except Exception:
+        pass
+
+
+def play_sfx(name):
+    if not sound_enabled:
+        return
+    if not _sfx_ready:
+        _ensure_sfx()
+    snd = _sfx_cache.get(name)
+    if snd is not None:
+        try:
+            snd.play()
+        except Exception:
+            pass
+
+
+def get_player_lvl(p=None):
+    if room_mode == "duel" and net_mode != "solo" and p is not None:
+        lid = ANIMAL_TO_LVL.get(p.get("ele", "african"), cur_level)
+        return LEVELS[lid]
+    return LEVELS[cur_level]
+
+
+def make_player(pid=0, is_host=True, team=None, ele=None):
+    ele_id = ele if ele in ANIMAL_TO_LVL else LEVELS[cur_level]["animal"]
+    lvl = LEVELS[ANIMAL_TO_LVL.get(ele_id, cur_level)] if (room_mode == "duel" and net_mode != "solo") else LEVELS[cur_level]
     tm = (pid % 2) if team is None else team
     return {
         "id": pid,
         "name": "Вы" if pid == 0 else f"Друг {pid}",
         "is_host": is_host,
         "team": tm,
+        "ele": ele_id,
         "scarf": PLAYER_COLORS[pid % len(PLAYER_COLORS)],
         "cur_w": 0,
         "coins": 0,
@@ -320,6 +473,7 @@ restart_btn_box = (0, 0, 0, 0)
 go_menu_btn_box = (0, 0, 0, 0)
 pause_menu_btn_box = (0, 0, 0, 0)
 shop_close_box = (0, 0, 0, 0)
+sound_btn_box = (0, 0, 0, 0)
 shop_boxes = {}
 menu_boxes = {}
 ui_boxes = {}
@@ -477,7 +631,7 @@ def lan_stop_discovery():
 
 def lan_stop():
     global net_running, disco_running, host_srv_sock, client_sock, net_mode, room_mode, duel_winner
-    global local_pid, players, pending_net_state, lan_status
+    global local_pid, players, pending_net_state, lan_status, duel_score, pin_required, pin_input, pending_join_room
     net_running = False
     lan_stop_discovery()
     if host_srv_sock is not None:
@@ -503,6 +657,10 @@ def lan_stop():
     net_mode = "solo"
     room_mode = "coop"
     duel_winner = -1
+    duel_score = [0, 0]
+    pin_required = False
+    pin_input = ""
+    pending_join_room = None
     local_pid = 0
     players = [make_player(0, True)]
     lan_status = ""
@@ -531,11 +689,21 @@ def lan_broadcast_lobby():
     if net_mode != "host":
         return
     with net_lock:
-        plist = [{"id": p["id"], "name": p["name"], "is_host": p["is_host"], "team": p["team"]} for p in players]
+        plist = [
+            {
+                "id": p["id"],
+                "name": p["name"],
+                "is_host": p["is_host"],
+                "team": p["team"],
+                "ele": p.get("ele", "african"),
+            }
+            for p in players
+        ]
     _host_send_all({
         "type": "lobby",
         "level": cur_level,
         "rm": room_mode,
+        "ds": list(duel_score),
         "started": (screen_mode == "playing"),
         "players": plist,
     })
@@ -549,6 +717,8 @@ def _host_client_reader(pid, sock):
             if not chunk:
                 break
             buf += chunk.decode("utf-8", errors="ignore")
+            if len(buf) > MAX_NET_BUF:
+                break
             while "\n" in buf:
                 line, buf = buf.split("\n", 1)
                 line = line.strip()
@@ -558,7 +728,8 @@ def _host_client_reader(pid, sock):
                     msg = json.loads(line)
                 except Exception:
                     continue
-                _handle_client_msg_on_host(pid, msg)
+                if isinstance(msg, dict):
+                    _handle_client_msg_on_host(pid, msg)
     except Exception:
         pass
     with net_lock:
@@ -572,8 +743,29 @@ def _host_client_reader(pid, sock):
     lan_broadcast_lobby()
 
 
+def _is_valid_shop_key(key):
+    if not isinstance(key, str):
+        return False
+    if key in ("hp", "jump", "armor", "heal"):
+        return True
+    if key.startswith("w_") and key[2:].isdigit():
+        return 0 <= int(key[2:]) < len(WEAPONS)
+    return False
+
+
 def _handle_client_msg_on_host(pid, msg):
     mtype = msg.get("type")
+    if mtype == "set_ele":
+        ele = msg.get("ele")
+        if isinstance(ele, str) and ele in ANIMAL_TO_LVL and room_mode == "duel" and screen_mode != "playing":
+            with net_lock:
+                for pl in players:
+                    if pl["id"] == pid:
+                        pl["ele"] = ele
+                        _reset_player_stats(pl)
+                        break
+            lan_broadcast_lobby()
+        return
     if screen_mode != "playing":
         return
     with net_lock:
@@ -586,7 +778,7 @@ def _handle_client_msg_on_host(pid, msg):
             return
         if mtype == "aim":
             ang = msg.get("ang")
-            if isinstance(ang, (int, float)):
+            if isinstance(ang, (int, float)) and not isinstance(ang, bool) and math.isfinite(ang):
                 target["aim_angle"] = float(ang)
         elif mtype == "jump":
             do_jump_p(target)
@@ -598,30 +790,32 @@ def _handle_client_msg_on_host(pid, msg):
             cycle_weapon_p(target)
         elif mtype == "select_w":
             idx = msg.get("idx")
-            if isinstance(idx, int):
+            if isinstance(idx, int) and not isinstance(idx, bool) and 0 <= idx < len(WEAPONS):
                 select_weapon_p(target, idx)
         elif mtype == "shoot":
             ang = msg.get("ang")
-            if isinstance(ang, (int, float)):
+            if isinstance(ang, (int, float)) and not isinstance(ang, bool) and math.isfinite(ang):
                 target["aim_angle"] = float(ang)
                 shoot_angle_p(target, float(ang))
         elif mtype == "buy":
             key = msg.get("key")
-            if isinstance(key, str):
+            if _is_valid_shop_key(key):
                 handle_shop_click_p(target, key)
 
 
 def lan_start_host(mode="coop"):
-    global net_mode, room_mode, duel_winner, local_pid, next_pid, players, net_running, host_srv_sock
-    global host_ip_str, host_port_actual, lan_status, screen_mode, menu_open, can_resume
+    global net_mode, room_mode, duel_winner, duel_score, local_pid, next_pid, players, net_running, host_srv_sock
+    global host_ip_str, host_port_actual, lan_status, screen_mode, menu_open, can_resume, room_pin
     lan_stop()
     can_resume = False
     net_mode = "host"
     room_mode = mode if mode in ("coop", "duel") else "coop"
     duel_winner = -1
+    duel_score = [0, 0]
+    room_pin = f"{random.randint(1000, 9999)}"
     local_pid = 0
     next_pid = 1
-    players = [make_player(0, True, team=0)]
+    players = [make_player(0, True, team=0, ele=LEVELS[cur_level]["animal"])]
     host_ip_str = get_local_ip()
 
     srv = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
@@ -652,8 +846,65 @@ def lan_start_host(mode="coop"):
     screen_mode = "lan_host_lobby"
     menu_open = True
 
-    def accept_loop():
+    def _handle_new_client(csock):
         global next_pid
+        clock_lock = threading.Lock()
+        if pin_required:
+            try:
+                csock.settimeout(4.0)
+                raw = b""
+                while b"\n" not in raw and len(raw) < 1024:
+                    ch = csock.recv(256)
+                    if not ch:
+                        break
+                    raw += ch
+                csock.settimeout(None)
+                auth_msg = json.loads(raw.decode("utf-8", errors="ignore").split("\n", 1)[0].strip() or "{}")
+            except Exception:
+                auth_msg = {}
+            if not isinstance(auth_msg, dict) or auth_msg.get("type") != "auth" or str(auth_msg.get("pin", "")) != room_pin:
+                _send_json_line(csock, clock_lock, {"type": "bad_pin"})
+                try:
+                    csock.close()
+                except Exception:
+                    pass
+                return
+        with net_lock:
+            if len(players) >= 4:
+                _send_json_line(csock, clock_lock, {"type": "full"})
+                try:
+                    csock.close()
+                except Exception:
+                    pass
+                return
+            pid = next_pid
+            next_pid += 1
+            new_p = make_player(pid, False, team=(len(players) % 2), ele=LEVELS[cur_level]["animal"])
+            players.append(new_p)
+            host_clients[pid] = {"sock": csock, "lock": clock_lock}
+            plist = [
+                {
+                    "id": pl["id"],
+                    "name": pl["name"],
+                    "is_host": pl["is_host"],
+                    "team": pl["team"],
+                    "ele": pl.get("ele", "african"),
+                }
+                for pl in players
+            ]
+        _send_json_line(csock, clock_lock, {
+            "type": "welcome",
+            "pid": pid,
+            "level": cur_level,
+            "rm": room_mode,
+            "ds": list(duel_score),
+            "started": (screen_mode == "playing"),
+            "players": plist,
+        })
+        lan_broadcast_lobby()
+        threading.Thread(target=_host_client_reader, args=(pid, csock), daemon=True).start()
+
+    def accept_loop():
         while net_running and net_mode == "host":
             try:
                 csock, _addr = srv.accept()
@@ -665,31 +916,10 @@ def lan_start_host(mode="coop"):
                 csock.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
             except Exception:
                 pass
-            clock_lock = threading.Lock()
-            with net_lock:
-                if len(players) >= 4:
-                    _send_json_line(csock, clock_lock, {"type": "full"})
-                    try:
-                        csock.close()
-                    except Exception:
-                        pass
-                    continue
-                pid = next_pid
-                next_pid += 1
-                new_p = make_player(pid, False, team=(len(players) % 2))
-                players.append(new_p)
-                host_clients[pid] = {"sock": csock, "lock": clock_lock}
-                plist = [{"id": pl["id"], "name": pl["name"], "is_host": pl["is_host"], "team": pl["team"]} for pl in players]
-            _send_json_line(csock, clock_lock, {
-                "type": "welcome",
-                "pid": pid,
-                "level": cur_level,
-                "rm": room_mode,
-                "started": (screen_mode == "playing"),
-                "players": plist,
-            })
-            lan_broadcast_lobby()
-            threading.Thread(target=_host_client_reader, args=(pid, csock), daemon=True).start()
+            if pin_required:
+                threading.Thread(target=_handle_new_client, args=(csock,), daemon=True).start()
+            else:
+                _handle_new_client(csock)
 
     def beacon_loop():
         usock = None
@@ -708,6 +938,7 @@ def lan_start_host(mode="coop"):
                     "level": cur_level,
                     "rm": room_mode,
                     "count": cnt,
+                    "pin": int(pin_required),
                     "started": (screen_mode == "playing"),
                 }, separators=(",", ":")).encode("utf-8")
                 targets = ["255.255.255.255"]
@@ -774,6 +1005,7 @@ def lan_start_discovery():
                             "level": info.get("level", "savanna"),
                             "rm": info.get("rm", "coop"),
                             "count": int(info.get("count", 1)),
+                            "pin": bool(info.get("pin", 0)),
                             "started": bool(info.get("started", False)),
                             "seen": time.monotonic(),
                         }
@@ -788,7 +1020,7 @@ def lan_send_client(obj):
         _send_json_line(client_sock, client_send_lock, obj)
 
 
-def lan_connect(ip, port=TCP_PORT):
+def lan_connect(ip, port=TCP_PORT, pin=""):
     global lan_status
     ip = (ip or "").strip()
     if not ip:
@@ -797,7 +1029,7 @@ def lan_connect(ip, port=TCP_PORT):
     lan_status = f"Подключение к {ip}..."
 
     def worker():
-        global net_mode, room_mode, duel_winner, net_running, client_sock, local_pid, cur_level
+        global net_mode, room_mode, duel_winner, duel_score, net_running, client_sock, local_pid, cur_level
         global players, screen_mode, menu_open, lan_status, pending_net_state
         try:
             cs = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
@@ -819,6 +1051,10 @@ def lan_connect(ip, port=TCP_PORT):
             net_running = True
             pending_net_state = None
 
+        if pin:
+            _send_json_line(cs, client_send_lock, {"type": "auth", "pin": str(pin)})
+
+        close_reason = "Связь с хостом потеряна"
         buf = ""
         try:
             while net_running and net_mode == "client":
@@ -826,6 +1062,9 @@ def lan_connect(ip, port=TCP_PORT):
                 if not chunk:
                     break
                 buf += chunk.decode("utf-8", errors="ignore")
+                if len(buf) > MAX_NET_BUF:
+                    close_reason = "Ошибка сетевого буфера"
+                    break
                 while "\n" in buf:
                     line, buf = buf.split("\n", 1)
                     line = line.strip()
@@ -835,17 +1074,32 @@ def lan_connect(ip, port=TCP_PORT):
                         msg = json.loads(line)
                     except Exception:
                         continue
+                    if not isinstance(msg, dict):
+                        continue
                     mtype = msg.get("type")
                     if mtype == "full":
-                        lan_status = "Комната заполнена (макс. 4)"
+                        close_reason = "Комната заполнена (макс. 4)"
+                        net_running = False
+                        break
+                    elif mtype == "bad_pin":
+                        close_reason = "Неверный PIN-код комнаты!"
+                        net_running = False
                         break
                     elif mtype == "welcome":
                         with net_lock:
                             local_pid = int(msg.get("pid", 1))
                             cur_level = msg.get("level", "savanna")
                             room_mode = msg.get("rm", "coop")
+                            ds = msg.get("ds")
+                            if isinstance(ds, list) and len(ds) == 2:
+                                duel_score = [int(ds[0]), int(ds[1])]
                             players = [
-                                make_player(pl["id"], pl.get("is_host", False), team=pl.get("team", pl["id"] % 2))
+                                make_player(
+                                    pl["id"],
+                                    pl.get("is_host", False),
+                                    team=pl.get("team", pl["id"] % 2),
+                                    ele=pl.get("ele", LEVELS.get(cur_level, LEVELS["savanna"])["animal"]),
+                                )
                                 for pl in msg.get("players", [])
                             ]
                             for pl in players:
@@ -863,8 +1117,16 @@ def lan_connect(ip, port=TCP_PORT):
                         with net_lock:
                             cur_level = msg.get("level", cur_level)
                             room_mode = msg.get("rm", room_mode)
+                            ds = msg.get("ds")
+                            if isinstance(ds, list) and len(ds) == 2:
+                                duel_score = [int(ds[0]), int(ds[1])]
                             players = [
-                                make_player(pl["id"], pl.get("is_host", False), team=pl.get("team", pl["id"] % 2))
+                                make_player(
+                                    pl["id"],
+                                    pl.get("is_host", False),
+                                    team=pl.get("team", pl["id"] % 2),
+                                    ele=pl.get("ele", LEVELS.get(cur_level, LEVELS["savanna"])["animal"]),
+                                )
                                 for pl in msg.get("players", [])
                             ]
                             for pl in players:
@@ -876,6 +1138,9 @@ def lan_connect(ip, port=TCP_PORT):
                     elif mtype == "start":
                         cur_level = msg.get("level", cur_level)
                         room_mode = msg.get("rm", room_mode)
+                        ds = msg.get("ds")
+                        if isinstance(ds, list) and len(ds) == 2:
+                            duel_score = [int(ds[0]), int(ds[1])]
                         reset_game(keep_players=True)
                         menu_open = False
                         screen_mode = "playing"
@@ -889,7 +1154,7 @@ def lan_connect(ip, port=TCP_PORT):
         was_client = (net_mode == "client")
         if was_client:
             lan_stop()
-            lan_status = "Связь с хостом потеряна"
+            lan_status = close_reason
             menu_open = True
             screen_mode = "lan_join"
             lan_start_discovery()
@@ -915,6 +1180,7 @@ def lan_broadcast_state(W, H, sc):
             "lvl": cur_level,
             "rm": room_mode,
             "dw": duel_winner,
+            "ds": list(duel_score),
             "sc": score,
             "shk": shake_timer,
             "smg": round(shake_mag, 1),
@@ -928,6 +1194,7 @@ def lan_broadcast_state(W, H, sc):
                     "id": p["id"],
                     "ih": int(p["is_host"]),
                     "tm": p.get("team", 0),
+                    "el": p.get("ele", "african"),
                     "cw": p["cur_w"],
                     "c": p["coins"],
                     "hp": p["hp"],
@@ -1003,17 +1270,24 @@ def lan_broadcast_state(W, H, sc):
 
 
 def apply_net_state(W, H, sc):
-    global pending_net_state, t, cur_level, room_mode, duel_winner, score, kills_since_boss, boss_index
+    global pending_net_state, t, cur_level, room_mode, duel_winner, duel_score, score, kills_since_boss, boss_index
     global boss_banner, boss_banner_timer, game_over, boss, shake_timer, shake_mag
     with net_lock:
         pkt = pending_net_state
         pending_net_state = None
     if pkt is None:
         return
+    prev_score = score
+    prev_bbt = boss_banner_timer
+    prev_ex_len = len(explosions)
+
     t = float(pkt.get("t", t))
     cur_level = pkt.get("lvl", cur_level)
     room_mode = pkt.get("rm", room_mode)
     duel_winner = int(pkt.get("dw", -1))
+    ds = pkt.get("ds")
+    if isinstance(ds, list) and len(ds) == 2:
+        duel_score = [int(ds[0]), int(ds[1])]
     score = int(pkt.get("sc", score))
     shk = int(pkt.get("shk", 0))
     if shk > shake_timer:
@@ -1025,10 +1299,22 @@ def apply_net_state(W, H, sc):
     boss_banner_timer = int(pkt.get("bbt", 0))
     game_over = bool(pkt.get("go", False))
 
+    if score > prev_score:
+        play_sfx("coin")
+    if boss_banner_timer >= 72 and prev_bbt < 72:
+        play_sfx("boss")
+    if len(pkt.get("ex", [])) > prev_ex_len:
+        play_sfx("boom")
+
     new_players = []
     for sp in pkt.get("pl", []):
         pid = int(sp["id"])
-        pl = make_player(pid, bool(sp.get("ih", 0)), team=int(sp.get("tm", pid % 2)))
+        pl = make_player(
+            pid,
+            bool(sp.get("ih", 0)),
+            team=int(sp.get("tm", pid % 2)),
+            ele=sp.get("el", LEVELS.get(cur_level, LEVELS["savanna"])["animal"]),
+        )
         pl["name"] = "Вы" if pid == local_pid else ("Хост" if pid == 0 else f"Друг {pid}")
         if room_mode == "duel":
             pl["scarf"] = "#2A9D8F" if pl["team"] == 0 else "#E63946"
@@ -1117,7 +1403,7 @@ def is_protected_p(p):
 
 
 def _reset_player_stats(p):
-    lvl = LEVELS[cur_level]
+    lvl = get_player_lvl(p)
     p["cur_w"] = 0
     p["coins"] = 0
     p["max_hp"] = lvl["base_hp"]
@@ -1185,6 +1471,7 @@ def spawn_boss():
     }
     boss_banner = f"БОСС: {boss['name']}!"
     boss_banner_timer = 75
+    play_sfx("boss")
 
 
 def reset_game(keep_players=False):
@@ -1237,15 +1524,17 @@ def select_level(level_id):
         reset_game(keep_players=False)
 
 
-def lan_start_coop_game():
-    global menu_open, screen_mode, can_resume
+def lan_start_coop_game(reset_duel=False):
+    global menu_open, screen_mode, can_resume, duel_score
     if net_mode != "host":
         return
-    reset_game(keep_players=True)
+    if reset_duel:
+        duel_score = [0, 0]
     menu_open = False
     screen_mode = "playing"
     can_resume = True
-    _host_send_all({"type": "start", "level": cur_level, "rm": room_mode})
+    reset_game(keep_players=True)
+    _host_send_all({"type": "start", "level": cur_level, "rm": room_mode, "ds": list(duel_score)})
 
 
 def in_box(x, y, box):
@@ -1338,9 +1627,10 @@ def do_jump_p(p):
         is_air_jump = (p["jump_y"] > 0.0)
         p["jump_vy"] = p["jump_power"] * (0.92 if is_air_jump else 1.0)
         p["jumps_left"] -= 1
+        play_sfx("jump")
         if is_air_jump:
             ele_x, ground_y = _player_slot_pos(p)
-            esc = current_sc * LEVELS[cur_level]["scale"]
+            esc = current_sc * get_player_lvl(p)["scale"]
             mount_y = ground_y - 80 * esc - p["jump_y"] * current_sc
             for ox in (-16, 0, 16):
                 dust_particles.append({"x": ele_x + ox * esc, "y": mount_y + 70 * esc, "r": 6 * current_sc, "life": 12})
@@ -1349,6 +1639,8 @@ def do_jump_p(p):
 def do_jump():
     if net_mode == "client":
         if not menu_open and not game_over:
+            if get_local_player()["jumps_left"] > 0:
+                play_sfx("jump")
             lan_send_client({"type": "jump"})
     else:
         do_jump_p(get_local_player())
@@ -1361,18 +1653,20 @@ def use_ability_p(p):
     if net_mode == "solo" and (paused or shop_open):
         return
 
-    lvl = LEVELS[cur_level]
+    lvl = get_player_lvl(p)
+    animal = lvl["animal"]
     p["ability_cd"] = lvl["ability_cd"]
     p["ability_active"] = lvl["ability_dur"]
+    play_sfx("roar")
 
     ele_x, ground_y = _player_slot_pos(p)
     horizon_y = win_h / 2 + 25 * current_sc
     esc = current_sc * lvl["scale"]
     mount_cy = ground_y - 80 * esc
 
-    if cur_level == "mountains":
+    if animal == "indian":
         floating_texts.append({"x": ele_x, "y": mount_cy - 65 * esc, "text": "СПРЯТАЛСЯ 5с!", "color": "#FFD166", "life": 28})
-    elif cur_level == "winter":
+    elif animal == "mammoth":
         boss_projectiles.clear()
         trigger_shake(10, 6.0)
         explosions.append({"x": ele_x + 25 * esc, "y": mount_cy, "r": 18 * current_sc, "max_r": 130 * current_sc, "color": "#90E0EF", "life": 14})
@@ -1381,7 +1675,8 @@ def use_ability_p(p):
             for i_e, en in enumerate(players):
                 if en.get("team") != p.get("team") and en["hp"] > 0:
                     ex_e, egy_e = get_elephant_slot(i_e, len(players), win_w, win_h, current_sc, p=en)
-                    _damage_player(en, 10, ex_e, egy_e - 125 * esc, current_sc, esc, 15)
+                    en_esc = current_sc * get_player_lvl(en)["scale"]
+                    _damage_player(en, 10, ex_e, egy_e - 125 * en_esc, current_sc, en_esc, 15)
         for obs in obstacles:
             obs["broken"] = True
         for _ in range(14):
@@ -1412,6 +1707,8 @@ def use_ability_p(p):
 def use_ability():
     if net_mode == "client":
         if not menu_open and not game_over:
+            if get_local_player()["ability_cd"] <= 0.0:
+                play_sfx("roar")
             lan_send_client({"type": "ability"})
     else:
         use_ability_p(get_local_player())
@@ -1457,6 +1754,7 @@ def shoot_angle_p(p, angle):
     wp["ammo"] -= 1
     wp["cd_left"] = w_def["cooldown"]
     p["recoil"] = 9.0 if w_def["id"] in ("shotgun", "rocket") else 7.0
+    play_sfx(w_def["id"])
     if w_def["id"] in ("rifle", "shotgun", "rocket"):
         p["flash_timer"] = 3
     if w_def["id"] == "shotgun":
@@ -1478,6 +1776,7 @@ def shoot_at(tx, ty):
     p["aim_angle"] = ang
     if net_mode == "client":
         if p["hp"] > 0 and not p["reloading"] and p["weapons"][p["cur_w"]]["cd_left"] <= 0.0:
+            play_sfx(WEAPONS[p["cur_w"]]["id"])
             lan_send_client({"type": "shoot", "ang": round(ang, 4)})
     else:
         shoot_angle_p(p, ang)
@@ -1488,6 +1787,7 @@ def handle_shop_click_p(p, key):
         if p["hp"] < p["max_hp"] and p["coins"] >= 6:
             p["coins"] -= 6
             p["hp"] = min(p["max_hp"], p["hp"] + 30)
+            play_sfx("coin")
         return
 
     if key.startswith("w_"):
@@ -1507,6 +1807,7 @@ def handle_shop_click_p(p, key):
             p["cur_w"] = w_idx
             p["reloading"] = False
             p["reload_prog"] = 0.0
+            play_sfx("coin")
         return
 
     if key not in p["ele_upg"]:
@@ -1517,6 +1818,7 @@ def handle_shop_click_p(p, key):
     p["coins"] -= it["cost"]
     it["lvl"] += 1
     it["cost"] = int(it["cost"] * 1.6) + 2
+    play_sfx("coin")
     if key == "hp":
         p["max_hp"] += 25
         p["hp"] = min(p["max_hp"], p["hp"] + 40)
@@ -1580,8 +1882,24 @@ def resume_current_game():
     last_tick = time.monotonic()
 
 
+def _cycle_local_duel_ele():
+    with net_lock:
+        lp = get_local_player()
+        cur_el = lp.get("ele", "african")
+        idx = ELE_ORDER.index(cur_el) if cur_el in ELE_ORDER else 0
+        nxt = ELE_ORDER[(idx + 1) % len(ELE_ORDER)]
+        lp["ele"] = nxt
+        if net_mode == "host":
+            _reset_player_stats(lp)
+    if net_mode == "host":
+        lan_broadcast_lobby()
+    elif net_mode == "client":
+        lan_send_client({"type": "set_ele", "ele": nxt})
+
+
 def handle_pointer_down(px, py, button=1):
     global paused, shop_open, menu_open, game_over, mouse_x, mouse_y, screen_mode, ip_input, cur_level
+    global pin_required, pin_input, pending_join_room, sound_enabled, lan_status
     mouse_x, mouse_y = px, py
 
     if button == 3:
@@ -1634,13 +1952,23 @@ def handle_pointer_down(px, py, button=1):
                 lan_stop()
                 screen_mode = "lan_host_mode"
                 return
+            if "toggle_pin" in ui_boxes and in_box(px, py, ui_boxes["toggle_pin"]):
+                pin_required = not pin_required
+                return
+            if "my_ele" in ui_boxes and in_box(px, py, ui_boxes["my_ele"]):
+                _cycle_local_duel_ele()
+                return
             if "start" in ui_boxes and in_box(px, py, ui_boxes["start"]):
-                lan_start_coop_game()
+                lan_start_coop_game(reset_duel=True)
                 return
             for lid in LEVEL_ORDER:
                 k = f"lvl_{lid}"
                 if k in ui_boxes and in_box(px, py, ui_boxes[k]):
                     cur_level = lid
+                    if room_mode == "coop":
+                        with net_lock:
+                            for pl in players:
+                                pl["ele"] = LEVELS[lid]["animal"]
                     lan_broadcast_lobby()
                     return
             for k, box in ui_boxes.items():
@@ -1663,9 +1991,15 @@ def handle_pointer_down(px, py, button=1):
                 if k.startswith("room_") and in_box(px, py, box):
                     rip = k[5:]
                     with net_lock:
-                        rm = lan_rooms.get(rip)
+                        rm = dict(lan_rooms[rip]) if rip in lan_rooms else None
                     if rm:
-                        lan_connect(rm["ip"], rm["port"])
+                        if rm.get("pin"):
+                            pending_join_room = rm
+                            pin_input = ""
+                            lan_status = ""
+                            screen_mode = "lan_pin"
+                        else:
+                            lan_connect(rm["ip"], rm["port"])
                     return
             for ch in "0123456789.":
                 kb = f"ip_{ch}"
@@ -1680,7 +2014,35 @@ def handle_pointer_down(px, py, button=1):
                 lan_connect(ip_input, TCP_PORT)
                 return
             return
+        elif screen_mode == "lan_pin":
+            if "back" in ui_boxes and in_box(px, py, ui_boxes["back"]):
+                pending_join_room = None
+                pin_input = ""
+                lan_status = ""
+                screen_mode = "lan_join"
+                lan_start_discovery()
+                return
+            for ch in "0123456789":
+                kb = f"pin_{ch}"
+                if kb in ui_boxes and in_box(px, py, ui_boxes[kb]):
+                    if len(pin_input) < 4:
+                        pin_input += ch
+                    return
+            if "pin_clear" in ui_boxes and in_box(px, py, ui_boxes["pin_clear"]):
+                pin_input = ""
+                return
+            if "pin_del" in ui_boxes and in_box(px, py, ui_boxes["pin_del"]):
+                pin_input = pin_input[:-1]
+                return
+            if "pin_connect" in ui_boxes and in_box(px, py, ui_boxes["pin_connect"]):
+                if pending_join_room:
+                    lan_connect(pending_join_room["ip"], pending_join_room["port"], pin=pin_input)
+                return
+            return
         elif screen_mode == "lan_client_lobby":
+            if "my_ele" in ui_boxes and in_box(px, py, ui_boxes["my_ele"]):
+                _cycle_local_duel_ele()
+                return
             if "back" in ui_boxes and in_box(px, py, ui_boxes["back"]):
                 lan_stop()
                 screen_mode = "lan_join"
@@ -1691,7 +2053,7 @@ def handle_pointer_down(px, py, button=1):
     if game_over:
         if in_box(px, py, restart_btn_box):
             if net_mode == "host":
-                lan_start_coop_game()
+                lan_start_coop_game(reset_duel=(room_mode == "duel" and max(duel_score) >= duel_target_wins))
             elif net_mode == "solo":
                 reset_game()
         elif in_box(px, py, go_menu_btn_box):
@@ -1706,6 +2068,10 @@ def handle_pointer_down(px, py, button=1):
             if in_box(px, py, box):
                 handle_shop_click(key)
                 return
+        return
+
+    if in_box(px, py, sound_btn_box):
+        sound_enabled = not sound_enabled
         return
 
     if in_box(px, py, menu_btn_box):
@@ -1748,6 +2114,7 @@ def handle_pointer_down(px, py, button=1):
 
 def handle_key_down(key):
     global paused, shop_open, menu_open, game_over, screen_mode, ip_input, cur_level
+    global pin_input, pending_join_room, lan_status
 
     if menu_open:
         if screen_mode == "start_menu":
@@ -1804,10 +2171,14 @@ def handle_key_down(key):
                 screen_mode = "lan_host_mode"
                 return True
             elif key in ("enter", "numpadenter", "spacebar"):
-                lan_start_coop_game()
+                lan_start_coop_game(reset_duel=True)
                 return True
             elif key in ("1", "2", "3"):
                 cur_level = LEVEL_ORDER[int(key) - 1]
+                if room_mode == "coop":
+                    with net_lock:
+                        for pl in players:
+                            pl["ele"] = LEVELS[cur_level]["animal"]
                 lan_broadcast_lobby()
                 return True
             return False
@@ -1827,6 +2198,26 @@ def handle_key_down(key):
                     ip_input += key
                 return True
             return False
+        elif screen_mode == "lan_pin":
+            if key == "escape":
+                pending_join_room = None
+                pin_input = ""
+                lan_status = ""
+                screen_mode = "lan_join"
+                lan_start_discovery()
+                return True
+            elif key == "backspace":
+                pin_input = pin_input[:-1]
+                return True
+            elif key in ("enter", "numpadenter"):
+                if pending_join_room:
+                    lan_connect(pending_join_room["ip"], pending_join_room["port"], pin=pin_input)
+                return True
+            elif len(key) == 1 and key in "0123456789":
+                if len(pin_input) < 4:
+                    pin_input += key
+                return True
+            return False
         elif screen_mode == "lan_client_lobby":
             if key == "escape":
                 lan_stop()
@@ -1839,7 +2230,7 @@ def handle_key_down(key):
     if game_over:
         if key in ("enter", "numpadenter", "spacebar"):
             if net_mode == "host":
-                lan_start_coop_game()
+                lan_start_coop_game(reset_duel=(room_mode == "duel" and max(duel_score) >= duel_target_wins))
             elif net_mode == "solo":
                 reset_game()
             return True
@@ -2693,7 +3084,8 @@ def draw_elephant(surf, cx, ground_y, phase, sc, p=None, show_label=False, facin
     if p is None:
         p = get_local_player()
     d = -1 if facing < 0 else 1
-    lvl = LEVELS[cur_level]
+    env_lvl = LEVELS[cur_level]
+    lvl = get_player_lvl(p)
     animal = lvl["animal"]
     esc = sc * lvl["scale"]
     de = esc * d
@@ -2705,7 +3097,7 @@ def draw_elephant(surf, cx, ground_y, phase, sc, p=None, show_label=False, facin
     ow = max(1.5, 2.5 * esc)
 
     shadow_scale = max(0.4, 1.0 - jy * 0.004)
-    draw_oval(surf, cx - 76 * esc * shadow_scale, ground_y - 8 * esc, cx + 82 * esc * shadow_scale, ground_y + 12 * esc, fill=lvl["shadow_color"])
+    draw_oval(surf, cx - 76 * esc * shadow_scale, ground_y - 8 * esc, cx + 82 * esc * shadow_scale, ground_y + 12 * esc, fill=env_lvl["shadow_color"])
 
     is_down = (p["hp"] <= 0)
     hurt = is_down or (p["invuln"] > 0 and (p["invuln"] // 3) % 2 == 0)
@@ -3014,8 +3406,8 @@ def draw_lan_host_mode(surf, W, H, sc):
 
 
 def draw_lan_host_lobby(surf, W, H, sc):
-    pw = min(W - 26 * sc, 530 * sc)
-    ph = min(H - 36 * sc, 355 * sc)
+    pw = min(W - 26 * sc, 540 * sc)
+    ph = min(H - 36 * sc, 360 * sc)
     x1, y1 = W / 2 - pw / 2, H / 2 - ph / 2
     x2, y2 = W / 2 + pw / 2, H / 2 + ph / 2
 
@@ -3025,8 +3417,14 @@ def draw_lan_host_lobby(surf, W, H, sc):
     title_txt = "ДУЭЛЬ 1х1 / 2х2" if is_duel else "КООПЕРАТИВ (БЕГ)"
     draw_text(surf, W / 2 + 24 * sc, y1 + 28 * sc, title_txt, max(15, int(18 * sc)), "#FFD166" if is_duel else "#7AE582")
 
-    draw_rounded_rect(surf, x1 + 20 * sc, y1 + 52 * sc, x2 - 20 * sc, y1 + 86 * sc, 10 * sc, fill="#1D3557", outline="#4CC9F0", width=1.6)
-    draw_text(surf, W / 2, y1 + 69 * sc, f"Ваш IP: {host_ip_str}   |   Игроков: {len(players)}/4", max(12, int(14 * sc)), "#FFD166")
+    draw_rounded_rect(surf, x1 + 20 * sc, y1 + 52 * sc, x2 - 144 * sc, y1 + 86 * sc, 10 * sc, fill="#1D3557", outline="#4CC9F0", width=1.6)
+    draw_text(surf, (x1 + 20 * sc + x2 - 144 * sc) / 2, y1 + 69 * sc, f"IP: {host_ip_str}  |  {len(players)}/4", max(11, int(13 * sc)), "#FFD166")
+
+    pin_box = (x2 - 136 * sc, y1 + 52 * sc, x2 - 20 * sc, y1 + 86 * sc)
+    ui_boxes["toggle_pin"] = pin_box
+    pin_txt = f"PIN: {room_pin}" if pin_required else "PIN: ВЫКЛ"
+    draw_rounded_rect(surf, pin_box[0], pin_box[1], pin_box[2], pin_box[3], 10 * sc, fill="#1E5128" if pin_required else "#3D2B1F", outline="#7AE582" if pin_required else "#8C6D1F", width=1.6)
+    draw_text(surf, (pin_box[0] + pin_box[2]) / 2, y1 + 69 * sc, pin_txt, max(10, int(11.5 * sc)), "#FFFFFF")
 
     draw_text(surf, W / 2, y1 + 101 * sc, "Выберите карту:", max(10, int(11 * sc)), "#D8C3A5")
     gap = 8 * sc
@@ -3046,13 +3444,22 @@ def draw_lan_host_lobby(surf, W, H, sc):
     for idx, pl in enumerate(plist[:4]):
         py = ly2 + 27 * sc + idx * 24 * sc
         role_txt = " (Хост)" if pl["is_host"] else ""
-        draw_text(surf, x1 + 34 * sc, py, f"Игрок {idx + 1}: {pl['name']}{role_txt}", max(10, int(11.5 * sc)), pl["scarf"], anchor="w")
+        draw_text(surf, x1 + 32 * sc, py, f"{idx + 1}. {pl['name']}{role_txt}", max(10, int(11 * sc)), pl["scarf"], anchor="w")
         if is_duel:
+            el_id = pl.get("ele", "african")
+            el_name = ELE_NAMES.get(el_id, "Афр. слон")
+            if pl["id"] == local_pid:
+                eb = (x2 - 266 * sc, py - 10 * sc, x2 - 146 * sc, py + 10 * sc)
+                ui_boxes["my_ele"] = eb
+                draw_rounded_rect(surf, eb[0], eb[1], eb[2], eb[3], 6 * sc, fill="#3D2B1F", outline="#FFD166", width=1.3)
+                draw_text(surf, (eb[0] + eb[2]) / 2, py, f"{el_name} ↻", max(8.5, int(9.5 * sc)), "#FFD166")
+            else:
+                draw_text(surf, x2 - 206 * sc, py, el_name, max(8.5, int(9.5 * sc)), "#D8C3A5")
             tm = pl.get("team", 0)
-            tb1 = (x2 - 156 * sc, py - 10 * sc, x2 - 30 * sc, py + 10 * sc)
+            tb1 = (x2 - 138 * sc, py - 10 * sc, x2 - 28 * sc, py + 10 * sc)
             ui_boxes[f"team_{pl['id']}"] = tb1
             draw_rounded_rect(surf, tb1[0], tb1[1], tb1[2], tb1[3], 6 * sc, fill="#1D3557" if tm == 0 else "#7B241C", outline="#4CC9F0" if tm == 0 else "#FF6B6B", width=1.3)
-            draw_text(surf, (tb1[0] + tb1[2]) / 2, py, "Команда А ⇄" if tm == 0 else "Команда Б ⇄", max(9, int(10 * sc)), "#FFFFFF")
+            draw_text(surf, (tb1[0] + tb1[2]) / 2, py, "Ком. А ⇄" if tm == 0 else "Ком. Б ⇄", max(9, int(9.5 * sc)), "#FFFFFF")
 
     sb1 = (x1 + 40 * sc, y2 - 50 * sc, x2 - 40 * sc, y2 - 12 * sc)
     ui_boxes["start"] = sb1
@@ -3087,10 +3494,12 @@ def draw_lan_join(surf, W, H, sc):
             ry1 = top + 14 * sc + i * 48 * sc
             ry2 = ry1 + 42 * sc
             ui_boxes[f"room_{rm['ip']}"] = (lx, ry1, lx + col_w, ry2)
-            draw_rounded_rect(surf, lx, ry1, lx + col_w, ry2, 9 * sc, fill="#1D3557", outline="#7AE582", width=1.8)
+            has_pin = bool(rm.get("pin"))
+            draw_rounded_rect(surf, lx, ry1, lx + col_w, ry2, 9 * sc, fill="#1D3557", outline="#FFD166" if has_pin else "#7AE582", width=1.8)
             lname = LEVELS.get(rm["level"], {}).get("title", "Саванна")
             rm_tag = "Дуэль" if rm.get("rm") == "duel" else "Кооп"
-            draw_text(surf, lx + 10 * sc, ry1 + 14 * sc, f"{lname} • {rm_tag} ({rm['count']}/4)", max(10, int(11 * sc)), "#FFD166", anchor="w")
+            pin_tag = " [PIN]" if has_pin else ""
+            draw_text(surf, lx + 10 * sc, ry1 + 14 * sc, f"{lname} • {rm_tag} ({rm['count']}/4){pin_tag}", max(9.5, int(10.5 * sc)), "#FFD166", anchor="w")
             draw_text(surf, lx + 10 * sc, ry1 + 30 * sc, f"IP: {rm['ip']}  [ВОЙТИ]", max(9, int(10 * sc)), "#E0FBFC", anchor="w")
 
     # Правая колонка: ввод IP с экранной цифровой клавиатурой
@@ -3124,9 +3533,50 @@ def draw_lan_join(surf, W, H, sc):
         draw_text(surf, W / 2, y2 - 18 * sc, lan_status, max(10, int(11 * sc)), "#FFD166")
 
 
+def draw_lan_pin(surf, W, H, sc):
+    pw = min(W - 30 * sc, 360 * sc)
+    ph = min(H - 40 * sc, 350 * sc)
+    x1, y1 = W / 2 - pw / 2, H / 2 - ph / 2
+    x2, y2 = W / 2 + pw / 2, H / 2 + ph / 2
+
+    draw_rounded_rect(surf, x1, y1, x2, y2, 18 * sc, fill="#241812", outline="#FFD166", width=2.8)
+    _draw_back_btn(surf, x1, y1, sc)
+    draw_text(surf, W / 2 + 22 * sc, y1 + 28 * sc, "PIN-КОД КОМНАТЫ", max(14, int(17 * sc)), "#FFD166")
+    rip = pending_join_room["ip"] if pending_join_room else ""
+    draw_text(surf, W / 2, y1 + 52 * sc, f"Комната {rip}", max(10, int(11 * sc)), "#D8C3A5")
+
+    pb = (x1 + 36 * sc, y1 + 66 * sc, x2 - 36 * sc, y1 + 100 * sc)
+    draw_rounded_rect(surf, pb[0], pb[1], pb[2], pb[3], 9 * sc, fill="#1A120D", outline="#4CC9F0", width=1.8)
+    disp = pin_input if pin_input else "4 цифры"
+    draw_text(surf, W / 2, (pb[1] + pb[3]) / 2, disp, max(15, int(18 * sc)), "#FFFFFF" if pin_input else "#7A6A58")
+
+    keys = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "C", "0", "⌫"]
+    kg = 6 * sc
+    kw = (pw - 72 * sc - kg * 2) / 3
+    kh = 34 * sc
+    ky0 = y1 + 112 * sc
+    for idx, k in enumerate(keys):
+        r, c = idx // 3, idx % 3
+        kx1 = x1 + 36 * sc + c * (kw + kg)
+        ky1 = ky0 + r * (kh + kg)
+        kx2, ky2 = kx1 + kw, ky1 + kh
+        bname = "pin_del" if k == "⌫" else ("pin_clear" if k == "C" else f"pin_{k}")
+        ui_boxes[bname] = (kx1, ky1, kx2, ky2)
+        draw_rounded_rect(surf, kx1, ky1, kx2, ky2, 7 * sc, fill="#3D2B1F", outline="#8C6D1F", width=1.2)
+        draw_text(surf, (kx1 + kx2) / 2, (ky1 + ky2) / 2, k, max(12, int(14 * sc)), "#FFF8E7")
+
+    cb = (x1 + 36 * sc, ky0 + 4 * (kh + kg) + 6 * sc, x2 - 36 * sc, y2 - 28 * sc)
+    ui_boxes["pin_connect"] = cb
+    draw_rounded_rect(surf, cb[0], cb[1], cb[2], cb[3], 9 * sc, fill="#2A9D8F", outline="#FFFFFF", width=1.6)
+    draw_text(surf, W / 2, (cb[1] + cb[3]) / 2, "ВОЙТИ [Enter]", max(12, int(14 * sc)), "#FFFFFF")
+
+    if lan_status:
+        draw_text(surf, W / 2, y2 - 14 * sc, lan_status, max(10, int(11 * sc)), "#FFD166")
+
+
 def draw_lan_client_lobby(surf, W, H, sc):
-    pw = min(W - 30 * sc, 450 * sc)
-    ph = min(H - 50 * sc, 290 * sc)
+    pw = min(W - 30 * sc, 470 * sc)
+    ph = min(H - 46 * sc, 315 * sc)
     x1, y1 = W / 2 - pw / 2, H / 2 - ph / 2
     x2, y2 = W / 2 + pw / 2, H / 2 + ph / 2
 
@@ -3135,17 +3585,26 @@ def draw_lan_client_lobby(surf, W, H, sc):
     draw_text(surf, W / 2 + 24 * sc, y1 + 30 * sc, "ЛОББИ КОМНАТЫ", max(15, int(18 * sc)), "#4CC9F0")
     lname = LEVELS.get(cur_level, {}).get("title", "Саванна")
     rm_txt = "Дуэль 1х1 / 2х2" if room_mode == "duel" else "Кооператив"
-    draw_text(surf, W / 2, y1 + 62 * sc, f"{lname} • {rm_txt}", max(12, int(14 * sc)), "#FFD166")
+    draw_text(surf, W / 2, y1 + 60 * sc, f"{lname} • {rm_txt}", max(12, int(14 * sc)), "#FFD166")
 
-    draw_rounded_rect(surf, x1 + 24 * sc, y1 + 82 * sc, x2 - 24 * sc, y2 - 50 * sc, 10 * sc, fill="#2B1E16", outline="#543D2E", width=1.4)
+    draw_rounded_rect(surf, x1 + 24 * sc, y1 + 78 * sc, x2 - 24 * sc, y2 - 84 * sc, 10 * sc, fill="#2B1E16", outline="#543D2E", width=1.4)
     with net_lock:
         plist = list(players)
     for idx, pl in enumerate(plist[:4]):
-        py = y1 + 104 * sc + idx * 28 * sc
-        tm_lbl = ("  [Команда А]" if pl.get("team", 0) == 0 else "  [Команда Б]") if room_mode == "duel" else ""
-        draw_text(surf, x1 + 40 * sc, py, f"Игрок {idx + 1}: {pl['name']}{tm_lbl}", max(11, int(12 * sc)), pl["scarf"], anchor="w")
+        py = y1 + 98 * sc + idx * 24 * sc
+        tm_lbl = ("  [Ком. А]" if pl.get("team", 0) == 0 else "  [Ком. Б]") if room_mode == "duel" else ""
+        el_lbl = f" • {ELE_NAMES.get(pl.get('ele', 'african'), 'Афр. слон')}" if room_mode == "duel" else ""
+        draw_text(surf, x1 + 36 * sc, py, f"{idx + 1}. {pl['name']}{tm_lbl}{el_lbl}", max(10, int(11.5 * sc)), pl["scarf"], anchor="w")
 
-    draw_text(surf, W / 2, y2 - 26 * sc, "Ждём, пока хост запустит игру...", max(11, int(12 * sc)), "#7AE582")
+    if room_mode == "duel":
+        lp = get_local_player()
+        cur_el = ELE_NAMES.get(lp.get("ele", "african"), "Афр. слон")
+        eb = (x1 + 36 * sc, y2 - 74 * sc, x2 - 36 * sc, y2 - 44 * sc)
+        ui_boxes["my_ele"] = eb
+        draw_rounded_rect(surf, eb[0], eb[1], eb[2], eb[3], 9 * sc, fill="#3D2B1F", outline="#FFD166", width=1.6)
+        draw_text(surf, W / 2, (eb[1] + eb[3]) / 2, f"Свой слон: {cur_el}  [СМЕНИТЬ]", max(11, int(12.5 * sc)), "#FFD166")
+
+    draw_text(surf, W / 2, y2 - 24 * sc, "Ждём, пока хост запустит игру...", max(11, int(12 * sc)), "#7AE582")
 
 
 def draw_menu(surf, W, H, sc):
@@ -3167,6 +3626,9 @@ def draw_menu(surf, W, H, sc):
         return
     if screen_mode == "lan_join":
         draw_lan_join(surf, W, H, sc)
+        return
+    if screen_mode == "lan_pin":
+        draw_lan_pin(surf, W, H, sc)
         return
     if screen_mode == "lan_client_lobby":
         draw_lan_client_lobby(surf, W, H, sc)
@@ -3236,7 +3698,7 @@ def draw_menu(surf, W, H, sc):
 
 def draw_hud(surf, W, H, sc):
     global pause_btn_box, shop_btn_box, menu_btn_box, jump_btn_box, switch_btn_box, reload_btn_box
-    global ability_btn_box, restart_btn_box, go_menu_btn_box, pause_menu_btn_box
+    global ability_btn_box, restart_btn_box, go_menu_btn_box, pause_menu_btn_box, sound_btn_box
 
     if menu_open:
         draw_menu(surf, W, H, sc)
@@ -3290,10 +3752,10 @@ def draw_hud(surf, W, H, sc):
     if room_mode == "duel" and net_mode != "solo":
         hp_a = sum(max(0, pl["hp"]) for pl in players if pl.get("team", 0) == 0)
         hp_b = sum(max(0, pl["hp"]) for pl in players if pl.get("team", 0) == 1)
-        pw_bar = min(W - 40 * sc, 210 * sc)
+        pw_bar = min(W - 40 * sc, 236 * sc)
         px_b1, py_b1 = W / 2 - pw_bar / 2, pad + top_h + 5 * sc
         draw_rounded_rect(surf, px_b1, py_b1, px_b1 + pw_bar, py_b1 + 19 * sc, 6 * sc, fill=card_bg, outline="#FFD166", width=1.3)
-        draw_text(surf, W / 2, py_b1 + 9.5 * sc, f"ДУЭЛЬ:  А ({hp_a} HP)  vs  Б ({hp_b} HP)", f_hint, "#FFD166")
+        draw_text(surf, W / 2, py_b1 + 9.5 * sc, f"ДУЭЛЬ {duel_score[0]}:{duel_score[1]} | А ({hp_a}) vs Б ({hp_b})", f_hint, "#FFD166")
     elif boss is not None:
         bw_bar = min(W - 40 * sc, 280 * sc)
         bx1, by1_b = W / 2 - bw_bar / 2, pad + top_h + 6 * sc
@@ -3311,13 +3773,20 @@ def draw_hud(surf, W, H, sc):
         draw_rounded_rect(surf, px_b1, py_b1, px_b1 + pw_bar, py_b1 + 17 * sc, 6 * sc, fill=card_bg, outline="#8C6D1F", width=1.2)
         draw_text(surf, W / 2, py_b1 + 8.5 * sc, f"Босс ({next_name}): {kills_since_boss}/30", f_hint, "#FFD166")
 
-    # Верх право: Пауза, Магазин, Меню
+    # Верх право: Пауза, Магазин, Меню + Звук
     px2 = W - pad
     px1 = px2 - top_h
     pause_btn_box = (px1, pad, px2, pad + top_h)
     draw_rounded_rect(surf, px1, pad, px2, pad + top_h, 10 * sc, fill=card_bg, outline=card_border, width=bw)
     draw_text(surf, (px1 + px2) / 2, pad + top_h / 2 - 4 * sc, ">" if paused else "II", f_val, "#FFF8E7")
     draw_text(surf, (px1 + px2) / 2, pad + top_h - 8 * sc, "[P]", f_hint, "#D8C3A5")
+
+    sb_x1 = px1 - 24 * sc
+    sb_y1 = pad + top_h + 5 * sc
+    sb_y2 = sb_y1 + 20 * sc
+    sound_btn_box = (sb_x1, sb_y1, px2, sb_y2)
+    draw_rounded_rect(surf, sb_x1, sb_y1, px2, sb_y2, 6 * sc, fill="#1E5128" if sound_enabled else "#3D2B1F", outline="#7AE582" if sound_enabled else "#8C6D1F", width=1.2)
+    draw_text(surf, (sb_x1 + px2) / 2, (sb_y1 + sb_y2) / 2, "ЗВУК ВКЛ" if sound_enabled else "ЗВУК ВЫКЛ", f_hint, "#FFF8E7")
 
     sw = 86 * sc
     sx2 = px1 - 6 * sc
@@ -3351,11 +3820,12 @@ def draw_hud(surf, W, H, sc):
     rw = avail_w * 0.24
     aw = avail_w * 0.25
 
+    plvl = get_player_lvl(p)
     jx1 = start_x
     jx2 = jx1 + jw
     jump_btn_box = (jx1, jy1, jx2, by2)
     draw_rounded_rect(surf, jx1, jy1, jx2, by2, 14 * sc, fill="#2A9D8F" if p["jumps_left"] > 0 else "#1D6F65", outline=card_border, width=bw * 1.2)
-    j_txt = "ПРЫЖОК x2" if LEVELS[cur_level]["max_jumps"] == 2 else "ПРЫЖОК"
+    j_txt = "ПРЫЖОК x2" if plvl["max_jumps"] == 2 else "ПРЫЖОК"
     draw_text(surf, (jx1 + jx2) / 2, jy1 + jh * 0.38, j_txt, f_jump, "#FFFFFF")
     draw_text(surf, (jx1 + jx2) / 2, jy1 + jh * 0.74, "[SPACE / W]", f_hint, "#E0FBFC")
 
@@ -3385,7 +3855,7 @@ def draw_hud(surf, W, H, sc):
         draw_text(surf, (rx1 + rx2) / 2, by1 + 17 * sc, f"{wp['ammo']}/{w_def['max_ammo']}", f_val, "#FFF8E7" if wp["ammo"] > 1 else "#FF6B6B")
         draw_text(surf, (rx1 + rx2) / 2, by1 + 35 * sc, "[R] ПЕРЕЗАРЯД.", f_hint, "#D8C3A5")
 
-    lvl = LEVELS[cur_level]
+    lvl = plvl
     ax1 = rx2 + gap
     ax2 = ax1 + aw
     ability_btn_box = (ax1, by1, ax2, by2)
@@ -3422,13 +3892,18 @@ def draw_hud(surf, W, H, sc):
         draw_text(surf, W / 2, (pmy1 + pmy2) / 2, "В МЕНЮ", f_btn, "#FFFFFF")
 
     if game_over:
-        draw_rounded_rect(surf, W / 2 - 150 * sc, H / 2 - 78 * sc, W / 2 + 150 * sc, H / 2 + 78 * sc, 16 * sc, fill=card_bg, outline="#FFD166" if duel_winner in (0, 1) else "#FF6B6B", width=2.5)
-        if room_mode == "duel" and duel_winner in (0, 1):
-            w_title = "ПОБЕДА КОМАНДЫ А!" if duel_winner == 0 else "ПОБЕДА КОМАНДЫ Б!"
+        is_duel_end = (room_mode == "duel" and duel_winner in (0, 1))
+        match_over = is_duel_end and (max(duel_score) >= duel_target_wins)
+        draw_rounded_rect(surf, W / 2 - 156 * sc, H / 2 - 78 * sc, W / 2 + 156 * sc, H / 2 + 78 * sc, 16 * sc, fill=card_bg, outline="#FFD166" if is_duel_end else "#FF6B6B", width=2.5)
+        if is_duel_end:
+            if match_over:
+                w_title = "ЧЕМПИОН: КОМАНДА А!" if duel_winner == 0 else "ЧЕМПИОН: КОМАНДА Б!"
+            else:
+                w_title = "РАУНД: КОМАНДА А!" if duel_winner == 0 else "РАУНД: КОМАНДА Б!"
             my_win = (p.get("team", 0) == duel_winner)
-            sub_res = "ВЫ ПОБЕДИЛИ!" if my_win else "ВЫ ПРОИГРАЛИ"
-            draw_text(surf, W / 2, H / 2 - 44 * sc, w_title, max(15, int(19 * sc)), "#7AE582" if my_win else "#FF6B6B")
-            draw_text(surf, W / 2, H / 2 - 12 * sc, f"{sub_res}  |  Монеты: ${p['coins']}", f_btn, "#FFF8E7")
+            sub_res = "ПОБЕДА!" if my_win else "ПОРАЖЕНИЕ"
+            draw_text(surf, W / 2, H / 2 - 44 * sc, w_title, max(14, int(18 * sc)), "#7AE582" if my_win else "#FF6B6B")
+            draw_text(surf, W / 2, H / 2 - 12 * sc, f"Счёт {duel_score[0]}:{duel_score[1]} • {sub_res} • ${p['coins']}", f_btn, "#FFF8E7")
         else:
             draw_text(surf, W / 2, H / 2 - 44 * sc, "СЛОН УСТАЛ!" if len(players) == 1 else "КОМАНДА УСТАЛА!", max(16, int(20 * sc)), "#FF6B6B")
             draw_text(surf, W / 2, H / 2 - 12 * sc, f"Счёт: {score} | Монеты: ${p['coins']}", f_btn, "#FFF8E7")
@@ -3440,23 +3915,25 @@ def draw_hud(surf, W, H, sc):
             draw_rounded_rect(surf, gmx1, gmy1, gmx2, gmy2, 10 * sc, fill="#3D5A80", outline="#FFFFFF", width=1.5)
             draw_text(surf, W / 2, (gmy1 + gmy2) / 2, "В МЕНЮ", f_btn, "#FFFFFF")
         else:
-            rx1, ry1, rx2, ry2 = W / 2 - 128 * sc, H / 2 + 18 * sc, W / 2 + 18 * sc, H / 2 + 54 * sc
+            rx1, ry1, rx2, ry2 = W / 2 - 138 * sc, H / 2 + 18 * sc, W / 2 + 22 * sc, H / 2 + 54 * sc
             restart_btn_box = (rx1, ry1, rx2, ry2)
+            r_lbl = "НОВЫЙ МАТЧ [Enter]" if match_over else ("СЛЕД. РАУНД [Enter]" if is_duel_end else "ЗАНОВО [Enter]")
             draw_rounded_rect(surf, rx1, ry1, rx2, ry2, 10 * sc, fill="#2A9D8F", outline="#FFFFFF", width=1.5)
-            draw_text(surf, (rx1 + rx2) / 2, (ry1 + ry2) / 2, "ЗАНОВО [Enter]", f_btn, "#FFFFFF")
+            draw_text(surf, (rx1 + rx2) / 2, (ry1 + ry2) / 2, r_lbl, max(9.5, int(10.5 * sc)), "#FFFFFF")
 
-            gmx1, gmy1, gmx2, gmy2 = W / 2 + 28 * sc, H / 2 + 18 * sc, W / 2 + 128 * sc, H / 2 + 54 * sc
+            gmx1, gmy1, gmx2, gmy2 = W / 2 + 30 * sc, H / 2 + 18 * sc, W / 2 + 138 * sc, H / 2 + 54 * sc
             go_menu_btn_box = (gmx1, gmy1, gmx2, gmy2)
             draw_rounded_rect(surf, gmx1, gmy1, gmx2, gmy2, 10 * sc, fill="#3D5A80", outline="#FFFFFF", width=1.5)
             draw_text(surf, (gmx1 + gmx2) / 2, (gmy1 + gmy2) / 2, "В МЕНЮ", f_btn, "#FFFFFF")
 
 
 def _damage_player(p, dmg, ele_x, y_msg, sc, esc, inv_frames=25):
-    global game_over, duel_winner
+    global game_over, duel_winner, duel_score
     if p["hp"] <= 0 or is_protected_p(p):
         return
     p["hp"] = max(0, p["hp"] - dmg)
     p["invuln"] = inv_frames
+    play_sfx("hit")
     floating_texts.append({"x": ele_x, "y": y_msg, "text": f"-{dmg} HP", "color": "#FF6B6B", "life": 22})
     if p["hp"] <= 0:
         if room_mode == "duel" and net_mode != "solo":
@@ -3467,9 +3944,11 @@ def _damage_player(p, dmg, ele_x, y_msg, sc, esc, inv_frames=25):
             if has_a and has_b:
                 if not alive_a:
                     duel_winner = 1
+                    duel_score[1] += 1
                     game_over = True
                 elif not alive_b:
                     duel_winner = 0
+                    duel_score[0] += 1
                     game_over = True
             elif not alive_a and not alive_b:
                 game_over = True
@@ -3513,6 +3992,7 @@ def _kill_bird_hit(b, owner_p, bx, by, sc, is_duel):
     reward = (5 if b["gold"] else 1) * mult
     score += reward
     owner_p["coins"] += reward
+    play_sfx("coin")
     if boss is None:
         kills_since_boss += 1
     floating_texts.append({"x": bx, "y": by - 10 * sc, "text": f"+${reward}", "color": "#FFD700" if b["gold"] else "#FFFFFF", "life": 20})
@@ -3527,6 +4007,7 @@ def _kill_bird_hit(b, owner_p, bx, by, sc, is_duel):
 
 def _explode_area(rx, ry, dmg, owner_p, sc, ground_y, horizon_y, is_duel, active_players, n_pl, W, H, esc):
     trigger_shake(10, 6.5)
+    play_sfx("boom")
     explosions.append({"x": rx, "y": ry, "r": 14 * sc, "max_r": 95 * sc, "color": "#FF6B35", "life": 14})
     rad = 95 * sc
     for _ in range(12):
@@ -3552,9 +4033,10 @@ def _explode_area(rx, ry, dmg, owner_p, sc, ground_y, horizon_y, is_duel, active
             if tgt["hp"] <= 0 or tgt.get("team", 0) == owner_p.get("team", 0):
                 continue
             tex, tegy = get_elephant_slot(idx_t, n_pl, W, H, sc, p=tgt)
-            t_cy = (tegy - 80 * esc) - tgt["jump_y"] * sc
-            if math.hypot(rx - tex, ry - t_cy) < rad + 36 * esc:
-                _damage_player(tgt, dmg * 4, tex, t_cy - 50 * esc, sc, esc, 15)
+            t_esc = sc * get_player_lvl(tgt)["scale"]
+            t_cy = (tegy - 80 * t_esc) - tgt["jump_y"] * sc
+            if math.hypot(rx - tex, ry - t_cy) < rad + 36 * t_esc:
+                _damage_player(tgt, dmg * 4, tex, t_cy - 50 * t_esc, sc, t_esc, 15)
 
 
 def step_game(W, H):
@@ -3597,11 +4079,12 @@ def step_game(W, H):
         n_pl = len(players)
         for idx, p in enumerate(players):
             ex, egy = get_elephant_slot(idx, n_pl, W, H, sc, p=p)
+            pesc = sc * get_player_lvl(p)["scale"]
             d_f = -1 if (room_mode == "duel" and p.get("team", 0) == 1) else 1
-            bob = 0 if p["jump_y"] > 0 else math.sin(t * 2) * 6 * esc
-            ey = egy - 80 * esc + bob - p["jump_y"] * sc
-            rx = ex - 6 * esc * d_f
-            ry = ey - 46 * esc
+            bob = 0 if p["jump_y"] > 0 else math.sin(t * 2) * 6 * pesc
+            ey = egy - 80 * pesc + bob - p["jump_y"] * sc
+            rx = ex - 6 * pesc * d_f
+            ry = ey - 46 * pesc
             p["gun_x"] = rx + 2 * sc * d_f
             p["gun_y"] = ry - 18 * sc
         return
@@ -3622,6 +4105,8 @@ def step_game(W, H):
 
     n_pl = len(active_players)
     for idx, p in enumerate(active_players):
+        plvl = get_player_lvl(p)
+        pesc = sc * plvl["scale"]
         for wp in p["weapons"]:
             if wp["cd_left"] > 0.0:
                 wp["cd_left"] = max(0.0, wp["cd_left"] - dt)
@@ -3651,7 +4136,7 @@ def step_game(W, H):
             if p["jump_y"] <= 0:
                 p["jump_y"] = 0.0
                 p["jump_vy"] = 0.0
-                p["jumps_left"] = lvl["max_jumps"]
+                p["jumps_left"] = plvl["max_jumps"]
 
         if p["reloading"]:
             w_def = WEAPONS[p["cur_w"]]
@@ -3664,10 +4149,10 @@ def step_game(W, H):
 
         ex, egy = get_elephant_slot(idx, n_pl, W, H, sc, p=p)
         d_f = -1 if (room_mode == "duel" and net_mode != "solo" and p.get("team", 0) == 1) else 1
-        bob = 0 if p["jump_y"] > 0 else math.sin(t * 2) * 6 * esc
-        ey = egy - 80 * esc + bob - p["jump_y"] * sc
-        p["gun_x"] = (ex - 6 * esc * d_f) + 2 * sc * d_f
-        p["gun_y"] = (ey - 46 * esc) - 18 * sc
+        bob = 0 if p["jump_y"] > 0 else math.sin(t * 2) * 6 * pesc
+        ey = egy - 80 * pesc + bob - p["jump_y"] * sc
+        p["gun_x"] = (ex - 6 * pesc * d_f) + 2 * sc * d_f
+        p["gun_y"] = (ey - 46 * pesc) - 18 * sc
 
     _step_bg(dt_scroll=True)
 
@@ -4067,13 +4552,14 @@ def step_game(W, H):
                 if tgt["hp"] <= 0 or tgt.get("team", 0) == pr.get("team", 0):
                     continue
                 tex, tegy = get_elephant_slot(idx_t, n_pl, W, H, sc, p=tgt)
-                t_cy = (tegy - 80 * esc) - tgt["jump_y"] * sc
-                if abs(pr["x"] - tex) < 50 * esc and abs(pr["y"] - t_cy) < 52 * esc:
+                t_esc = sc * get_player_lvl(tgt)["scale"]
+                t_cy = (tegy - 80 * t_esc) - tgt["jump_y"] * sc
+                if abs(pr["x"] - tex) < 50 * t_esc and abs(pr["y"] - t_cy) < 52 * t_esc:
                     if pr["kind"] == "rocket":
                         _explode_area(pr["x"], pr["y"], pr["dmg"], owner_p, sc, ground_y, horizon_y, is_duel, active_players, n_pl, W, H, esc)
                     else:
                         dmg_pvp = pr["dmg"] * 5
-                        _damage_player(tgt, dmg_pvp, tex, t_cy - 50 * esc, sc, esc, 12)
+                        _damage_player(tgt, dmg_pvp, tex, t_cy - 50 * t_esc, sc, t_esc, 12)
                     hit = True
                     break
 
@@ -4088,12 +4574,15 @@ def step_game(W, H):
                         heal = min(25, owner_p["max_hp"] - owner_p["hp"])
                         owner_p["hp"] += heal
                         msg_t, msg_c = f"+{heal} HP!" if heal > 0 else "ПОЛНОЕ HP!", "#7AE582"
+                        play_sfx("coin")
                     elif tkind == "x2":
                         owner_p["x2_timer"] = 10.0
                         msg_t, msg_c = "x2 МОНЕТЫ 10с!", "#FFD166"
+                        play_sfx("coin")
                     elif tkind == "bomb":
                         msg_t, msg_c = "БАБАХ!", "#FF6B35"
                         trigger_shake(12, 8.0)
+                        play_sfx("boom")
                         explosions.append({"x": sx, "y": sy, "r": 20 * sc, "max_r": 160 * sc, "color": "#FF6B35", "life": 16})
                         for b in birds:
                             _kill_bird_hit(b, owner_p, b["x"] * W, b["y"] * horizon_y, sc, is_duel)
@@ -4106,6 +4595,7 @@ def step_game(W, H):
                     else:
                         owner_p["shield_timer"] = 5.0
                         msg_t, msg_c = "ЩИТ 5с!", "#4CC9F0"
+                        play_sfx("coin")
                     floating_texts.append({"x": sx, "y": sy - 12 * sc, "text": msg_t, "color": msg_c, "life": 28})
                     for _ in range(10):
                         ang = random.uniform(0, 6.28)
