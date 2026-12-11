@@ -16,7 +16,7 @@ requirements = python3,kivy
 orientation = landscape
 fullscreen = 1
 
-android.permissions = INTERNET,ACCESS_NETWORK_STATE,ACCESS_WIFI_STATE
+android.permissions = INTERNET,ACCESS_NETWORK_STATE,ACCESS_WIFI_STATE,VIBRATE
 android.api = 33
 android.minapi = 21
 android.ndk = 25b
