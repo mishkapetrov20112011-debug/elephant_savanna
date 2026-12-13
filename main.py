@@ -70,7 +70,7 @@ WEAPONS = [
 ]
 
 # === УРОВНИ ===
-LEVEL_ORDER = ["savanna", "winter", "mountains"]
+LEVEL_ORDER = ["savanna", "winter", "mountains", "swamp", "steppe", "jungle", "volcano"]
 LEVELS = {
     "savanna": {
         "title": "Саванна",
@@ -129,10 +129,10 @@ LEVELS = {
     "mountains": {
         "title": "Горы",
         "animal_name": "Индийский слон",
-        "size_label": "Самый мал. • 75 HP",
+        "size_label": "Средне-мал. • 75 HP",
         "trait_label": "Умение: Прятки 5с (КД 15с)",
         "animal": "indian",
-        "scale": 0.74,
+        "scale": 0.88,
         "base_hp": 75,
         "max_jumps": 1,
         "ability_name": "ПРЯТКИ",
@@ -153,6 +153,114 @@ LEVELS = {
         "shadow_color": "#4F5C38",
         "obs_kinds": ["rock", "boulder", "pine_stump"],
     },
+    "swamp": {
+        "title": "Болото",
+        "animal_name": "Бегемот",
+        "size_label": "Живучий • 135 HP",
+        "trait_label": "Волна +20 HP (КД 14с)",
+        "animal": "hippo",
+        "scale": 0.74,
+        "base_hp": 135,
+        "max_jumps": 1,
+        "ability_name": "ВОЛНА",
+        "ability_cd": 14.0,
+        "ability_dur": 2.0,
+        "card_bg": "#1B3B36",
+        "card_accent": "#7AE582",
+        "sky_bands": ["#1F363D", "#2E524F", "#40706A", "#688E7E", "#9CB39E"],
+        "cloud_color": "#DCE5DC",
+        "sun_halo": "#D8F3DC",
+        "sun_core": "#FFF3B0",
+        "hill1": "#2C4C43",
+        "hill2": "#1D3630",
+        "ground1": "#2C4A3E",
+        "ground2": "#1E352D",
+        "tuft_colors": ["#52B788", "#74C69D", "#606C38", "#3A5A40"],
+        "dust_color": "#74A57F",
+        "shadow_color": "#142822",
+        "obs_kinds": ["reed_clump", "moss_log", "swamp_stump"],
+    },
+    "steppe": {
+        "title": "Степь",
+        "animal_name": "Носорог",
+        "size_label": "Танк • 115 HP",
+        "trait_label": "Прорыв 3.5с (КД 13с)",
+        "animal": "rhino",
+        "scale": 0.74,
+        "base_hp": 115,
+        "max_jumps": 1,
+        "ability_name": "ПРОРЫВ",
+        "ability_cd": 13.0,
+        "ability_dur": 3.5,
+        "card_bg": "#5A3E1B",
+        "card_accent": "#FFD166",
+        "sky_bands": ["#2B5876", "#4E89AE", "#7FAEC4", "#B8D0D9", "#F4E2B8"],
+        "cloud_color": "#FFFDF7",
+        "sun_halo": "#FFD166",
+        "sun_core": "#FFF3B0",
+        "hill1": "#A68446",
+        "hill2": "#8A6B35",
+        "ground1": "#B08D57",
+        "ground2": "#916E3C",
+        "tuft_colors": ["#DDA15E", "#BC6C25", "#E9C46A", "#9C7A3C"],
+        "dust_color": "#E9C46A",
+        "shadow_color": "#5C4321",
+        "obs_kinds": ["hay_bale", "dry_bush", "rock"],
+    },
+    "jungle": {
+        "title": "Джунгли",
+        "animal_name": "Титанобоа",
+        "size_label": "Ловкий • 95 HP",
+        "trait_label": "Удушение 2.5с (КД 12с)",
+        "animal": "titanoboa",
+        "scale": 0.74,
+        "base_hp": 95,
+        "max_jumps": 2,
+        "ability_name": "УДУШЕНИЕ",
+        "ability_cd": 12.0,
+        "ability_dur": 2.5,
+        "card_bg": "#1B4332",
+        "card_accent": "#7AE582",
+        "sky_bands": ["#1B4332", "#2D6A4F", "#40916C", "#52B788", "#95D5B2"],
+        "cloud_color": "#E8F5E9",
+        "sun_halo": "#D8F3DC",
+        "sun_core": "#FFF3B0",
+        "hill1": "#2D6A4F",
+        "hill2": "#1B4332",
+        "ground1": "#386641",
+        "ground2": "#2A4D31",
+        "tuft_colors": ["#52B788", "#74C69D", "#40916C", "#2D6A4F"],
+        "dust_color": "#A7C957",
+        "shadow_color": "#1B4332",
+        "obs_kinds": ["vine_log", "bush", "bamboo"],
+    },
+    "volcano": {
+        "title": "Вулкан",
+        "animal_name": "Кальд. ящер",
+        "size_label": "Огненный • 125 HP",
+        "trait_label": "Лава 3с (КД 14с)",
+        "animal": "caldera_lizard",
+        "scale": 0.74,
+        "base_hp": 125,
+        "max_jumps": 1,
+        "ability_name": "ЛАВА",
+        "ability_cd": 14.0,
+        "ability_dur": 3.0,
+        "card_bg": "#4A151B",
+        "card_accent": "#FF6B35",
+        "sky_bands": ["#2B0E11", "#591A1A", "#8C2D19", "#C84B31", "#F28B30"],
+        "cloud_color": "#A38A83",
+        "sun_halo": "#FF6B35",
+        "sun_core": "#FFD166",
+        "hill1": "#3D2626",
+        "hill2": "#291818",
+        "ground1": "#4A3531",
+        "ground2": "#362421",
+        "tuft_colors": ["#FF6B35", "#D62828", "#6C584C", "#8C2D19"],
+        "dust_color": "#B56547",
+        "shadow_color": "#261614",
+        "obs_kinds": ["lava_rock", "ember", "rock"],
+    },
 }
 
 LEVEL_BOSSES = {
@@ -171,9 +279,31 @@ LEVEL_BOSSES = {
         {"kind": "leopard", "mode": "ground", "name": "СНЕЖНЫЙ БАРС", "short": "Барс", "hp": 23, "hp_step": 10, "reward": 25, "proj": "rock_shot", "fx_col": "#E5E5E5"},
         {"kind": "wyvern", "mode": "air", "name": "ГОРНАЯ ВИВЕРНА", "short": "Виверна", "hp": 29, "hp_step": 12, "reward": 34, "proj": "fireball", "fx_col": "#FF6B35"},
     ],
+    "swamp": [
+        {"kind": "heron", "mode": "air", "name": "БОЛОТНАЯ ЦАПЛЯ", "short": "Цапля", "hp": 21, "hp_step": 8, "reward": 18, "proj": "feather", "fx_col": "#90E0EF"},
+        {"kind": "anaconda", "mode": "ground", "name": "БОЛОТНАЯ АНАКОНДА", "short": "Анаконда", "hp": 27, "hp_step": 10, "reward": 28, "proj": "rock_shot", "fx_col": "#7AE582"},
+        {"kind": "swamp_croc", "mode": "ground", "name": "ГИГАНТСКИЙ КРОКОДИЛ", "short": "Крокодил", "hp": 31, "hp_step": 12, "reward": 35, "proj": "shockwave", "fx_col": "#52B788"},
+    ],
+    "steppe": [
+        {"kind": "falcon", "mode": "air", "name": "СТЕПНОЙ БЕРКУТ", "short": "Беркут", "hp": 22, "hp_step": 9, "reward": 20, "proj": "feather", "fx_col": "#FFD166"},
+        {"kind": "steppe_wolf", "mode": "ground", "name": "МАТЁРЫЙ ВОЛК", "short": "Волк", "hp": 28, "hp_step": 11, "reward": 30, "proj": "rock_shot", "fx_col": "#ADB5BD"},
+        {"kind": "bison", "mode": "ground", "name": "СТЕПНОЙ ЗУБР", "short": "Зубр", "hp": 34, "hp_step": 13, "reward": 38, "proj": "horn_rock", "fx_col": "#E76F51"},
+    ],
+    "jungle": [
+        {"kind": "toucan", "mode": "air", "name": "ГИГАНТСКИЙ ТУКАН", "short": "Тукан", "hp": 21, "hp_step": 8, "reward": 18, "proj": "feather", "fx_col": "#FFD166"},
+        {"kind": "gorilla", "mode": "ground", "name": "СЕРЕБРИСТАЯ ГОРИЛЛА", "short": "Горилла", "hp": 29, "hp_step": 11, "reward": 30, "proj": "boulder", "fx_col": "#ADB5BD"},
+        {"kind": "jaguar", "mode": "ground", "name": "ЧЁРНЫЙ ЯГУАР", "short": "Ягуар", "hp": 32, "hp_step": 12, "reward": 36, "proj": "horn_rock", "fx_col": "#C77DFF"},
+    ],
+    "volcano": [
+        {"kind": "phoenix", "mode": "air", "name": "ОГНЕННЫЙ ФЕНИКС", "short": "Феникс", "hp": 23, "hp_step": 9, "reward": 22, "proj": "fireball", "fx_col": "#FF9F1C"},
+        {"kind": "lavacroc", "mode": "ground", "name": "ЛАВОВЫЙ КРОКОДИЛ", "short": "Крокодил", "hp": 29, "hp_step": 11, "reward": 32, "proj": "shockwave", "fx_col": "#FF6B35"},
+        {"kind": "magma_golem", "mode": "ground", "name": "МАГМОВЫЙ ГОЛЕМ", "short": "Голем", "hp": 35, "hp_step": 13, "reward": 40, "proj": "boulder", "fx_col": "#E63946"},
+    ],
 }
 ALL_BOSSES_RUSH = (
     LEVEL_BOSSES["savanna"] + LEVEL_BOSSES["winter"] + LEVEL_BOSSES["mountains"]
+    + LEVEL_BOSSES["swamp"] + LEVEL_BOSSES["steppe"]
+    + LEVEL_BOSSES["jungle"] + LEVEL_BOSSES["volcano"]
 )
 
 # === СОСТОЯНИЕ ИГРЫ И СЕТИ ===
@@ -204,9 +334,59 @@ def trigger_shake(frames=8, mag=5.0):
     shake_mag = max(shake_mag, float(mag))
 
 PLAYER_COLORS = ["#C0392B", "#2A9D8F", "#3A86FF", "#F77F00"]
-ANIMAL_TO_LVL = {"african": "savanna", "mammoth": "winter", "indian": "mountains"}
-ELE_ORDER = ["african", "mammoth", "indian"]
-ELE_NAMES = {"african": "Афр. слон", "mammoth": "Мамонт", "indian": "Инд. слон"}
+ANIMAL_TO_LVL = {
+    "african": "savanna", "mammoth": "winter", "indian": "mountains",
+    "hippo": "swamp", "rhino": "steppe",
+    "titanoboa": "jungle", "caldera_lizard": "volcano",
+}
+ELE_ORDER = ["african", "mammoth", "indian", "hippo", "rhino", "titanoboa", "caldera_lizard"]
+ELE_NAMES = {
+    "african": "Афр. слон", "mammoth": "Мамонт", "indian": "Инд. слон",
+    "hippo": "Бегемот", "rhino": "Носорог",
+    "titanoboa": "Титанобоа", "caldera_lizard": "Кальд. ящер",
+}
+DIFF_ORDER = ["easy", "normal", "hard"]
+DIFFS = {
+    "easy": {"name": "Лёгкая", "dmg_in": 0.65, "boss_hp": 0.80, "rew": 1},
+    "normal": {"name": "Обычная", "dmg_in": 1.0, "boss_hp": 1.0, "rew": 1},
+    "hard": {"name": "Хардкор x2", "dmg_in": 1.4, "boss_hp": 1.35, "rew": 2},
+}
+MOD_ORDER = ["none", "low_grav", "turbo", "gold_rush"]
+MOD_NAMES = {
+    "none": "Обычный",
+    "low_grav": "Малая грав.",
+    "turbo": "Ураган x1.5",
+    "gold_rush": "Золотой дождь",
+}
+QUICK_EMOTES = ["Привет!", "GG!", "Ура!", "Помоги!"]
+ROGUELIKE_PERKS = [
+    {"id": "multishot", "name": "Двойной залп", "desc": "+1 снаряд при выстреле", "col": "#FFD166"},
+    {"id": "vampire", "name": "Вампиризм", "desc": "+2 HP за каждую птицу", "col": "#7AE582"},
+    {"id": "blast", "name": "Взрывные пули", "desc": "Урон по соседним птицам", "col": "#FF6B35"},
+    {"id": "frenzy", "name": "Шквал огня", "desc": "+30% скорость атаки", "col": "#4CC9F0"},
+    {"id": "quick_ab", "name": "Быстрый откат", "desc": "-30% КД способности", "col": "#C77DFF"},
+    {"id": "titan", "name": "Закалка титана", "desc": "+25 Макс. HP и лечение", "col": "#FF9F1C"},
+]
+PERK_BY_ID = {pk["id"]: pk for pk in ROGUELIKE_PERKS}
+CTRL_LAYOUTS = ["classic", "split", "mirror", "swipe", "custom"]
+CTRL_LAYOUT_INFO = {
+    "classic": ("СНИЗУ В РЯД", "Все кнопки снизу"),
+    "split": ("ПО БОКАМ", "Прыжок/Присед слева"),
+    "mirror": ("ЗЕРКАЛЬНО", "Для левши справа"),
+    "swipe": ("СВАЙПЫ", "Свайп вверх/вниз"),
+    "custom": ("СВОЯ СХЕМА", "Двигай кнопки сам"),
+}
+DEFAULT_CUSTOM_BTNS = {
+    "jump": [0.12, 0.88],
+    "crouch": [0.27, 0.88],
+    "switch": [0.55, 0.89],
+    "reload": [0.70, 0.89],
+    "ability": [0.87, 0.89],
+    "shield": [0.71, 0.72],
+    "fire": [0.87, 0.72],
+}
+CTRL_SCALES = [("compact", "Компакт", 0.85), ("normal", "Обычные", 1.0), ("large", "Крупные", 1.2)]
+CTRL_SCALE_MAP = {k: m for k, _, m in CTRL_SCALES}
 TCP_PORT = 5055
 UDP_PORT = 5056
 MAX_NET_BUF = 65536
@@ -223,6 +403,21 @@ pending_join_room = None
 sound_enabled = True
 music_enabled = True
 vibration_enabled = True
+auto_fire = False
+pointer_held = False
+fire_btn_held = False
+_touch_start = (0.0, 0.0)
+_swipe_used = False
+_drag_btn_key = None
+perk_choices = []
+perk_boxes = {}
+event_cd = 420
+event_timer = 0
+event_kind = ""
+lightning_timer = 0
+chat_menu_open = False
+difficulty = "normal"
+round_mod = "none"
 boss_rush_mode = False
 new_record_flag = False
 _sfx_cache = {}
@@ -255,13 +450,19 @@ ACHIEVEMENTS = [
 
 def _default_progress():
     return {
-        "best_scores": {"savanna": 0, "winter": 0, "mountains": 0, "boss_rush": 0},
+        "player_name": "Игрок",
+        "best_scores": {"savanna": 0, "winter": 0, "mountains": 0, "swamp": 0, "steppe": 0, "jungle": 0, "volcano": 0, "boss_rush": 0},
         "bosses_killed": 0,
         "duel_wins": 0,
         "total_birds": 0,
         "unlocked_skins": ["default"],
         "equipped_skin": "default",
         "achievements": [],
+        "control_layout": "classic",
+        "btn_scale": "normal",
+        "auto_fire": False,
+        "show_fire_btn": False,
+        "custom_btns": {k: list(v) for k, v in DEFAULT_CUSTOM_BTNS.items()},
     }
 
 
@@ -287,7 +488,7 @@ def _get_save_path():
 
 
 def load_progress():
-    global progress_data
+    global progress_data, auto_fire
     d = _default_progress()
     try:
         path = _get_save_path()
@@ -299,6 +500,8 @@ def load_progress():
                 if isinstance(bs, dict):
                     for k in d["best_scores"]:
                         d["best_scores"][k] = max(0, int(bs.get(k, 0)))
+                pn = str(raw.get("player_name", "Игрок")).strip()[:12]
+                d["player_name"] = pn if pn else "Игрок"
                 d["bosses_killed"] = max(0, int(raw.get("bosses_killed", 0)))
                 d["duel_wins"] = max(0, int(raw.get("duel_wins", 0)))
                 d["total_birds"] = max(0, int(raw.get("total_birds", 0)))
@@ -309,9 +512,25 @@ def load_progress():
                 eq = raw.get("equipped_skin", "default")
                 d["equipped_skin"] = eq if eq in us else "default"
                 d["achievements"] = [a for a in raw.get("achievements", []) if isinstance(a, str)]
+                cl = raw.get("control_layout", "classic")
+                d["control_layout"] = cl if cl in CTRL_LAYOUTS else "classic"
+                bs_k = raw.get("btn_scale", "normal")
+                d["btn_scale"] = bs_k if bs_k in CTRL_SCALE_MAP else "normal"
+                d["auto_fire"] = bool(raw.get("auto_fire", False))
+                d["show_fire_btn"] = bool(raw.get("show_fire_btn", False))
+                cb_raw = raw.get("custom_btns")
+                if isinstance(cb_raw, dict):
+                    for bk, bpos in DEFAULT_CUSTOM_BTNS.items():
+                        v = cb_raw.get(bk)
+                        if isinstance(v, list) and len(v) == 2:
+                            try:
+                                d["custom_btns"][bk] = [max(0.06, min(0.94, float(v[0]))), max(0.16, min(0.93, float(v[1])))]
+                            except (TypeError, ValueError):
+                                pass
     except Exception:
         pass
     progress_data = d
+    auto_fire = bool(d.get("auto_fire", False))
     return d
 
 
@@ -560,6 +779,18 @@ def _gen_music_samples(track, sr=11025):
     elif track == "mountains":
         notes = [293.66, 349.23, 440.0, 523.25, 440.0, 392.0, 349.23, 293.66]
         bass = 146.83
+    elif track == "swamp":
+        notes = [220.0, 261.63, 293.66, 349.23, 329.63, 293.66, 246.94, 220.0]
+        bass = 110.0
+    elif track == "steppe":
+        notes = [261.63, 329.63, 392.0, 440.0, 523.25, 440.0, 392.0, 329.63]
+        bass = 130.81
+    elif track == "jungle":
+        notes = [246.94, 293.66, 369.99, 440.0, 369.99, 329.63, 293.66, 246.94]
+        bass = 123.47
+    elif track == "volcano":
+        notes = [196.0, 233.08, 261.63, 311.13, 293.66, 261.63, 233.08, 196.0]
+        bass = 98.0
     else:
         notes = [261.63, 329.63, 392.0, 523.25, 392.0, 329.63, 293.66, 329.63]
         bass = 130.81
@@ -591,7 +822,7 @@ def _ensure_music():
     try:
         mdir = os.path.join(tempfile.gettempdir(), "ele_savanna_music")
         os.makedirs(mdir, exist_ok=True)
-        for name in ("menu", "savanna", "winter", "mountains"):
+        for name in ("menu", "savanna", "winter", "mountains", "swamp", "steppe", "jungle", "volcano"):
             path = os.path.join(mdir, f"{name}.wav")
             if not os.path.exists(path):
                 _write_wav(path, _gen_music_samples(name), sr=11025)
@@ -640,14 +871,21 @@ def get_player_lvl(p=None):
     return LEVELS[cur_level]
 
 
-def make_player(pid=0, is_host=True, team=None, ele=None, skin=None):
+def make_player(pid=0, is_host=True, team=None, ele=None, skin=None, name=None):
     ele_id = ele if ele in ANIMAL_TO_LVL else LEVELS[cur_level]["animal"]
     lvl = LEVELS[ANIMAL_TO_LVL.get(ele_id, cur_level)] if (room_mode == "duel" and net_mode != "solo") else LEVELS[cur_level]
     tm = (pid % 2) if team is None else team
     sk = skin if skin in SKIN_IDS else (progress_data.get("equipped_skin", "default") if is_host else "default")
+    if name:
+        p_name = str(name)[:12]
+    elif is_host:
+        pn = progress_data.get("player_name", "Игрок")
+        p_name = pn if pn and pn != "Игрок" else "Вы"
+    else:
+        p_name = "Вы" if pid == 0 else f"Друг {pid}"
     return {
         "id": pid,
-        "name": "Вы" if pid == 0 else f"Друг {pid}",
+        "name": p_name,
         "is_host": is_host,
         "team": tm,
         "ele": ele_id,
@@ -664,21 +902,29 @@ def make_player(pid=0, is_host=True, team=None, ele=None, skin=None):
         "jump_vy": 0.0,
         "jump_power": 15.5,
         "jumps_left": lvl["max_jumps"],
+        "crouch_timer": 0.0,
         "armor_lvl": 0,
         "ability_active": 0.0,
         "ability_cd": 0.0,
+        "block_shield": False,
+        "block_shield_cd": 0.0,
         "shield_timer": 0.0,
         "x2_timer": 0.0,
+        "rapid_timer": 0.0,
+        "fire_timer": 0.0,
         "combo": 0,
         "combo_timer": 0.0,
         "pet": False,
         "pet_cd": 0.0,
+        "chat_text": "",
+        "chat_timer": 0.0,
         "aim_angle": -0.35,
         "recoil": 0.0,
         "flash_timer": 0,
         "gun_x": 200.0,
         "gun_y": 200.0,
         "down_timer": 0.0,
+        "perks": {},
         "weapons": [
             {"unlocked": (i == 0), "ammo": w["max_ammo"], "cd_left": 0.0}
             for i, w in enumerate(WEAPONS)
@@ -741,15 +987,21 @@ pause_btn_box = (0, 0, 0, 0)
 shop_btn_box = (0, 0, 0, 0)
 menu_btn_box = (0, 0, 0, 0)
 jump_btn_box = (0, 0, 0, 0)
+crouch_btn_box = (0, 0, 0, 0)
+fire_btn_box = (0, 0, 0, 0)
 switch_btn_box = (0, 0, 0, 0)
 reload_btn_box = (0, 0, 0, 0)
 ability_btn_box = (0, 0, 0, 0)
+block_shield_btn_box = (0, 0, 0, 0)
 restart_btn_box = (0, 0, 0, 0)
 go_menu_btn_box = (0, 0, 0, 0)
 pause_menu_btn_box = (0, 0, 0, 0)
 shop_close_box = (0, 0, 0, 0)
 sound_btn_box = (0, 0, 0, 0)
 music_btn_box = (0, 0, 0, 0)
+auto_btn_box = (0, 0, 0, 0)
+chat_btn_box = (0, 0, 0, 0)
+emote_boxes = {}
 shop_boxes = {}
 menu_boxes = {}
 ui_boxes = {}
@@ -774,6 +1026,14 @@ snowflakes = [
     }
     for _ in range(45)
 ]
+weather_particles = [
+    {
+        "x": random.uniform(0.0, 1.0),
+        "y": random.uniform(0.0, 1.0),
+        "l": random.uniform(0.6, 1.4),
+    }
+    for _ in range(55)
+]
 acacias = [
     {"x": 0.18, "s": 1.0},
     {"x": 0.58, "s": 0.8},
@@ -790,8 +1050,11 @@ grass_tufts = [
 ]
 
 
-def make_bird(start_x=None):
-    is_gold = random.random() < 0.18
+def make_bird(start_x=None, gold=None):
+    if gold is None:
+        is_gold = random.random() < (0.65 if round_mod == "gold_rush" else 0.18)
+    else:
+        is_gold = bool(gold)
     return {
         "x": start_x if start_x is not None else random.uniform(1.05, 1.4),
         "y": random.uniform(0.24, 0.62),
@@ -803,10 +1066,22 @@ def make_bird(start_x=None):
     }
 
 
-def make_obstacle(start_x=1.25):
+def make_obstacle(start_x=1.25, duck=None):
+    if duck is None:
+        duck = (random.random() < 0.34)
+    if duck:
+        if cur_level in ("winter", "mountains"):
+            kind = "duck_ice"
+        elif cur_level in ("volcano", "steppe"):
+            kind = "duck_rock"
+        else:
+            kind = "duck_branch"
+    else:
+        kind = random.choice(LEVELS[cur_level]["obs_kinds"])
     return {
         "x": start_x,
-        "kind": random.choice(LEVELS[cur_level]["obs_kinds"]),
+        "kind": kind,
+        "duck": bool(duck),
         "hit": False,
         "broken": False,
     }
@@ -832,6 +1107,10 @@ obstacle_cd = 60
 projectiles = []
 boss_projectiles = []
 shield_targets = []
+duel_barriers = []
+duel_crates = []
+duel_round_time = 0.0
+duel_crate_cd = 150
 feathers = []
 dust_particles = []
 floating_texts = []
@@ -938,6 +1217,9 @@ def lan_stop():
     room_mode = "coop"
     duel_winner = -1
     duel_score = [0, 0]
+    duel_barriers.clear()
+    duel_crates.clear()
+    duel_round_time = 0.0
     pin_required = False
     pin_input = ""
     pending_join_room = None
@@ -976,6 +1258,7 @@ def lan_broadcast_lobby():
                 "is_host": p["is_host"],
                 "team": p["team"],
                 "ele": p.get("ele", "african"),
+                "sk": p.get("skin", "default"),
             }
             for p in players
         ]
@@ -983,6 +1266,8 @@ def lan_broadcast_lobby():
         "type": "lobby",
         "level": cur_level,
         "rm": room_mode,
+        "df": difficulty,
+        "md": round_mod,
         "ds": list(duel_score),
         "started": (screen_mode == "playing"),
         "players": plist,
@@ -1057,6 +1342,21 @@ def _handle_client_msg_on_host(pid, msg):
             if screen_mode != "playing":
                 lan_broadcast_lobby()
         return
+    if mtype == "set_name":
+        nm = msg.get("name")
+        sk = msg.get("skin")
+        if isinstance(nm, str):
+            clean = nm.strip()[:12]
+            with net_lock:
+                for pl in players:
+                    if pl["id"] == pid:
+                        if clean and clean != "Игрок":
+                            pl["name"] = clean
+                        if isinstance(sk, str) and sk in SKIN_IDS:
+                            pl["skin"] = sk
+                        break
+            lan_broadcast_lobby()
+        return
     if screen_mode != "playing":
         return
     with net_lock:
@@ -1067,14 +1367,23 @@ def _handle_client_msg_on_host(pid, msg):
                 break
         if target is None:
             return
-        if mtype == "aim":
+        if mtype == "emote":
+            txt = msg.get("txt")
+            if isinstance(txt, str) and txt in QUICK_EMOTES:
+                target["chat_text"] = txt
+                target["chat_timer"] = 3.0
+        elif mtype == "aim":
             ang = msg.get("ang")
             if isinstance(ang, (int, float)) and not isinstance(ang, bool) and math.isfinite(ang):
                 target["aim_angle"] = float(ang)
         elif mtype == "jump":
             do_jump_p(target)
+        elif mtype == "crouch":
+            do_crouch_p(target)
         elif mtype == "ability":
             use_ability_p(target)
+        elif mtype == "block_shield":
+            use_block_shield_p(target)
         elif mtype == "reload":
             start_reload_p(target)
         elif mtype == "cycle":
@@ -1188,6 +1497,8 @@ def lan_start_host(mode="coop"):
             "pid": pid,
             "level": cur_level,
             "rm": room_mode,
+            "df": difficulty,
+            "md": round_mod,
             "ds": list(duel_score),
             "started": (screen_mode == "playing"),
             "players": plist,
@@ -1321,7 +1632,7 @@ def lan_connect(ip, port=TCP_PORT, pin=""):
 
     def worker():
         global net_mode, room_mode, duel_winner, duel_score, net_running, client_sock, local_pid, cur_level
-        global players, screen_mode, menu_open, lan_status, pending_net_state
+        global players, screen_mode, menu_open, lan_status, pending_net_state, difficulty, round_mod
         try:
             cs = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
             cs.settimeout(3.5)
@@ -1344,6 +1655,11 @@ def lan_connect(ip, port=TCP_PORT, pin=""):
 
         if pin:
             _send_json_line(cs, client_send_lock, {"type": "auth", "pin": str(pin)})
+        _send_json_line(cs, client_send_lock, {
+            "type": "set_name",
+            "name": progress_data.get("player_name", "Игрок"),
+            "skin": progress_data.get("equipped_skin", "default"),
+        })
 
         close_reason = "Связь с хостом потеряна"
         buf = ""
@@ -1381,6 +1697,10 @@ def lan_connect(ip, port=TCP_PORT, pin=""):
                             local_pid = int(msg.get("pid", 1))
                             cur_level = msg.get("level", "savanna")
                             room_mode = msg.get("rm", "coop")
+                            if msg.get("df") in DIFFS:
+                                difficulty = msg["df"]
+                            if msg.get("md") in MOD_NAMES:
+                                round_mod = msg["md"]
                             ds = msg.get("ds")
                             if isinstance(ds, list) and len(ds) == 2:
                                 duel_score = [int(ds[0]), int(ds[1])]
@@ -1390,11 +1710,14 @@ def lan_connect(ip, port=TCP_PORT, pin=""):
                                     pl.get("is_host", False),
                                     team=pl.get("team", pl["id"] % 2),
                                     ele=pl.get("ele", LEVELS.get(cur_level, LEVELS["savanna"])["animal"]),
+                                    skin=pl.get("sk", "default"),
+                                    name=pl.get("name"),
                                 )
                                 for pl in msg.get("players", [])
                             ]
                             for pl in players:
-                                pl["name"] = "Вы" if pl["id"] == local_pid else ("Хост" if pl["id"] == 0 else f"Друг {pl['id']}")
+                                if pl["name"] in ("Вы", "Хост", "") or pl["name"].startswith("Друг "):
+                                    pl["name"] = "Вы" if pl["id"] == local_pid else ("Хост" if pl["id"] == 0 else f"Друг {pl['id']}")
                         lan_status = "Подключено к комнате!"
                         if msg.get("started"):
                             menu_open = False
@@ -1408,6 +1731,10 @@ def lan_connect(ip, port=TCP_PORT, pin=""):
                         with net_lock:
                             cur_level = msg.get("level", cur_level)
                             room_mode = msg.get("rm", room_mode)
+                            if msg.get("df") in DIFFS:
+                                difficulty = msg["df"]
+                            if msg.get("md") in MOD_NAMES:
+                                round_mod = msg["md"]
                             ds = msg.get("ds")
                             if isinstance(ds, list) and len(ds) == 2:
                                 duel_score = [int(ds[0]), int(ds[1])]
@@ -1417,11 +1744,14 @@ def lan_connect(ip, port=TCP_PORT, pin=""):
                                     pl.get("is_host", False),
                                     team=pl.get("team", pl["id"] % 2),
                                     ele=pl.get("ele", LEVELS.get(cur_level, LEVELS["savanna"])["animal"]),
+                                    skin=pl.get("sk", "default"),
+                                    name=pl.get("name"),
                                 )
                                 for pl in msg.get("players", [])
                             ]
                             for pl in players:
-                                pl["name"] = "Вы" if pl["id"] == local_pid else ("Хост" if pl["id"] == 0 else f"Друг {pl['id']}")
+                                if pl["name"] in ("Вы", "Хост", "") or pl["name"].startswith("Друг "):
+                                    pl["name"] = "Вы" if pl["id"] == local_pid else ("Хост" if pl["id"] == 0 else f"Друг {pl['id']}")
                         if msg.get("started"):
                             menu_open = False
                             screen_mode = "playing"
@@ -1429,6 +1759,10 @@ def lan_connect(ip, port=TCP_PORT, pin=""):
                     elif mtype == "start":
                         cur_level = msg.get("level", cur_level)
                         room_mode = msg.get("rm", room_mode)
+                        if msg.get("df") in DIFFS:
+                            difficulty = msg["df"]
+                        if msg.get("md") in MOD_NAMES:
+                            round_mod = msg["md"]
                         ds = msg.get("ds")
                         if isinstance(ds, list) and len(ds) == 2:
                             duel_score = [int(ds[0]), int(ds[1])]
@@ -1470,8 +1804,11 @@ def lan_broadcast_state(W, H, sc):
             "t": round(t, 3),
             "lvl": cur_level,
             "rm": room_mode,
+            "df": difficulty,
+            "md": round_mod,
             "dw": duel_winner,
             "ds": list(duel_score),
+            "drt": round(duel_round_time, 1),
             "sc": score,
             "shk": shake_timer,
             "smg": round(shake_mag, 1),
@@ -1484,6 +1821,8 @@ def lan_broadcast_state(W, H, sc):
                 {
                     "id": p["id"],
                     "ih": int(p["is_host"]),
+                    "nm": p["name"],
+                    "em": p.get("chat_text", "") if p.get("chat_timer", 0.0) > 0.0 else "",
                     "tm": p.get("team", 0),
                     "el": p.get("ele", "african"),
                     "sk": p.get("skin", "default"),
@@ -1498,15 +1837,21 @@ def lan_broadcast_state(W, H, sc):
                     "rp": round(p["reload_prog"], 2),
                     "jy": round(p["jump_y"], 1),
                     "jl": p["jumps_left"],
+                    "cr": round(p.get("crouch_timer", 0.0), 2),
                     "ar": p["armor_lvl"],
                     "aa": round(p["ability_active"], 2),
                     "ac": round(p["ability_cd"], 2),
+                    "bs": int(bool(p.get("block_shield", False))),
+                    "bsc": round(p.get("block_shield_cd", 0.0), 2),
                     "sh": round(p["shield_timer"], 2),
                     "x2": round(p.get("x2_timer", 0.0), 1),
+                    "rp2": round(p.get("rapid_timer", 0.0), 1),
+                    "fr2": round(p.get("fire_timer", 0.0), 1),
                     "aim": round(p["aim_angle"], 3),
                     "rec": round(p["recoil"], 1),
                     "fl": p["flash_timer"],
                     "dt": round(p["down_timer"], 1),
+                    "pk": p.get("perks", {}),
                     "wp": [[int(w["unlocked"]), w["ammo"], round(w["cd_left"], 2)] for w in p["weapons"]],
                     "up": [
                         p["ele_upg"]["hp"]["lvl"], p["ele_upg"]["hp"]["cost"],
@@ -1521,12 +1866,20 @@ def lan_broadcast_state(W, H, sc):
                 for b in birds
             ],
             "ob": [
-                [round(o["x"], 4), o["kind"], int(o["hit"]), int(o["broken"])]
+                [round(o["x"], 4), o["kind"], int(o["hit"]), int(o["broken"]), int(o.get("duck", False))]
                 for o in obstacles
             ],
             "st": [
                 [round(s["x"], 4), round(s["y"], 4), round(s["p"], 2), s.get("kind", "shield")]
                 for s in shield_targets
+            ],
+            "db": [
+                [round(b["x"], 3), b["team"], b["hp"], b["max_hp"]]
+                for b in duel_barriers
+            ],
+            "dc": [
+                [round(c["x"], 3), round(c["y"], 3), c["kind"], round(c["p"], 2)]
+                for c in duel_crates
             ],
             "bs": None if boss is None else {
                 "k": boss["kind"], "m": boss["mode"], "nm": boss["name"], "fx": boss["fx_col"],
@@ -1564,8 +1917,8 @@ def lan_broadcast_state(W, H, sc):
 
 
 def apply_net_state(W, H, sc):
-    global pending_net_state, t, cur_level, room_mode, duel_winner, duel_score, score, kills_since_boss, boss_index
-    global boss_banner, boss_banner_timer, game_over, boss, shake_timer, shake_mag
+    global pending_net_state, t, cur_level, room_mode, duel_winner, duel_score, duel_round_time, score, kills_since_boss, boss_index
+    global boss_banner, boss_banner_timer, game_over, boss, shake_timer, shake_mag, difficulty, round_mod
     with net_lock:
         pkt = pending_net_state
         pending_net_state = None
@@ -1578,10 +1931,15 @@ def apply_net_state(W, H, sc):
     t = float(pkt.get("t", t))
     cur_level = pkt.get("lvl", cur_level)
     room_mode = pkt.get("rm", room_mode)
+    if pkt.get("df") in DIFFS:
+        difficulty = pkt["df"]
+    if pkt.get("md") in MOD_NAMES:
+        round_mod = pkt["md"]
     duel_winner = int(pkt.get("dw", -1))
     ds = pkt.get("ds")
     if isinstance(ds, list) and len(ds) == 2:
         duel_score = [int(ds[0]), int(ds[1])]
+    duel_round_time = float(pkt.get("drt", 0.0))
     score = int(pkt.get("sc", score))
     shk = int(pkt.get("shk", 0))
     if shk > shake_timer:
@@ -1609,10 +1967,14 @@ def apply_net_state(W, H, sc):
             team=int(sp.get("tm", pid % 2)),
             ele=sp.get("el", LEVELS.get(cur_level, LEVELS["savanna"])["animal"]),
             skin=sp.get("sk", "default"),
+            name=sp.get("nm"),
         )
         pl["pet"] = bool(sp.get("pt", 0))
         pl["combo"] = int(sp.get("cb", 0))
-        pl["name"] = "Вы" if pid == local_pid else ("Хост" if pid == 0 else f"Друг {pid}")
+        pl["chat_text"] = str(sp.get("em", ""))
+        pl["chat_timer"] = 1.0 if pl["chat_text"] else 0.0
+        if not sp.get("nm"):
+            pl["name"] = "Вы" if pid == local_pid else ("Хост" if pid == 0 else f"Друг {pid}")
         if room_mode == "duel":
             pl["scarf"] = "#2A9D8F" if pl["team"] == 0 else "#E63946"
         pl["cur_w"] = int(sp["cw"])
@@ -1624,13 +1986,19 @@ def apply_net_state(W, H, sc):
         pl["reload_prog"] = float(sp["rp"])
         pl["jump_y"] = float(sp["jy"])
         pl["jumps_left"] = int(sp["jl"])
+        pl["crouch_timer"] = float(sp.get("cr", 0.0))
         pl["armor_lvl"] = int(sp["ar"])
         pl["ability_active"] = float(sp["aa"])
         pl["ability_cd"] = float(sp["ac"])
+        pl["block_shield"] = bool(sp.get("bs", 0))
+        pl["block_shield_cd"] = float(sp.get("bsc", 0.0))
         pl["shield_timer"] = float(sp["sh"])
         pl["x2_timer"] = float(sp.get("x2", 0.0))
+        pl["rapid_timer"] = float(sp.get("rp2", 0.0))
+        pl["fire_timer"] = float(sp.get("fr2", 0.0))
         pl["aim_angle"] = float(sp["aim"])
         pl["recoil"] = float(sp["rec"])
+        pl["perks"] = dict(sp.get("pk", {})) if isinstance(sp.get("pk"), dict) else {}
         pl["flash_timer"] = int(sp["fl"])
         pl["down_timer"] = float(sp.get("dt", 0.0))
         wps = sp.get("wp", [])
@@ -1652,12 +2020,20 @@ def apply_net_state(W, H, sc):
         for b in pkt.get("br", [])
     ]
     obstacles[:] = [
-        {"x": o[0], "kind": o[1], "hit": bool(o[2]), "broken": bool(o[3])}
+        {"x": o[0], "kind": o[1], "hit": bool(o[2]), "broken": bool(o[3]), "duck": bool(o[4]) if len(o) > 4 else str(o[1]).startswith("duck_")}
         for o in pkt.get("ob", [])
     ]
     shield_targets[:] = [
         {"x": s[0], "y": s[1], "p": s[2], "kind": s[3] if len(s) > 3 else "shield"}
         for s in pkt.get("st", [])
+    ]
+    duel_barriers[:] = [
+        {"x": b[0], "team": int(b[1]), "hp": int(b[2]), "max_hp": int(b[3])}
+        for b in pkt.get("db", [])
+    ]
+    duel_crates[:] = [
+        {"x": c[0], "y": c[1], "kind": c[2], "p": c[3]}
+        for c in pkt.get("dc", [])
     ]
     bs = pkt.get("bs")
     if bs is None:
@@ -1702,7 +2078,8 @@ def is_protected_p(p):
 def _reset_player_stats(p):
     lvl = get_player_lvl(p)
     p["cur_w"] = 0
-    p["coins"] = 25 if boss_rush_mode else 0
+    is_duel_m = (room_mode == "duel" and net_mode != "solo")
+    p["coins"] = 25 if boss_rush_mode else (12 if is_duel_m else 0)
     p["max_hp"] = lvl["base_hp"]
     p["hp"] = lvl["base_hp"]
     p["invuln"] = 0
@@ -1712,18 +2089,26 @@ def _reset_player_stats(p):
     p["jump_vy"] = 0.0
     p["jump_power"] = 15.5
     p["jumps_left"] = lvl["max_jumps"]
+    p["crouch_timer"] = 0.0
     p["armor_lvl"] = 0
     p["ability_active"] = 0.0
     p["ability_cd"] = 0.0
+    p["block_shield"] = False
+    p["block_shield_cd"] = 0.0
     p["shield_timer"] = 0.0
     p["x2_timer"] = 0.0
+    p["rapid_timer"] = 0.0
+    p["fire_timer"] = 0.0
     p["combo"] = 0
     p["combo_timer"] = 0.0
     p["pet"] = False
     p["pet_cd"] = 0.0
+    p["chat_text"] = ""
+    p["chat_timer"] = 0.0
     p["recoil"] = 0.0
     p["flash_timer"] = 0
     p["down_timer"] = 0.0
+    p["perks"] = {}
     if room_mode == "duel" and net_mode != "solo":
         p["aim_angle"] = (math.pi + 0.18) if p.get("team", 0) == 1 else -0.18
         p["scarf"] = "#2A9D8F" if p.get("team", 0) == 0 else "#E63946"
@@ -1747,7 +2132,7 @@ def spawn_boss():
     boss_index += 1
     kills_since_boss = 0
 
-    max_bhp = bdef["hp"] + (tier - 1) * bdef["hp_step"]
+    max_bhp = max(6, int(round((bdef["hp"] + (tier - 1) * bdef["hp_step"]) * DIFFS[difficulty]["boss_hp"])))
     boss = {
         "kind": bdef["kind"],
         "mode": bdef["mode"],
@@ -1769,6 +2154,8 @@ def spawn_boss():
         "burst_left": 0,
         "burst_cd": 0,
         "charge_hit": False,
+        "did_sweep": False,
+        "sweep_pending": False,
     }
     boss_banner = f"БОСС {boss_index}: {boss['name']}!" if boss_rush_mode else f"БОСС: {boss['name']}!"
     boss_banner_timer = 75
@@ -1779,6 +2166,7 @@ def spawn_boss():
 def reset_game(keep_players=False):
     global score, game_over, paused, shop_open, obstacle_cd, t, can_resume, duel_winner, new_record_flag
     global kills_since_boss, boss_index, boss, boss_banner, boss_banner_timer, shield_spawn_cd
+    global duel_round_time, duel_crate_cd, perk_choices, event_cd, event_timer, event_kind, lightning_timer
 
     lvl = LEVELS[cur_level]
     score = 0
@@ -1786,8 +2174,15 @@ def reset_game(keep_players=False):
     game_over = False
     paused = False
     shop_open = False
+    perk_choices = []
+    event_cd = 420
+    event_timer = 0
+    event_kind = ""
+    lightning_timer = 0
     can_resume = True
     duel_winner = -1
+    duel_round_time = 0.0
+    duel_crate_cd = 150
     obstacle_cd = 60
     t = 0.0
     shield_spawn_cd = 240
@@ -1804,7 +2199,10 @@ def reset_game(keep_players=False):
         _reset_player_stats(p)
 
     birds[:] = [make_bird(random.uniform(0.2, 1.1)) for _ in range(5)]
-    obstacles[:] = [] if (room_mode == "duel" and net_mode != "solo") else [make_obstacle(1.3)]
+    is_duel_m = (room_mode == "duel" and net_mode != "solo")
+    obstacles[:] = [] if is_duel_m else [make_obstacle(1.3)]
+    duel_barriers.clear()
+    duel_crates.clear()
     for g in grass_tufts:
         g["color"] = random.choice(lvl["tuft_colors"])
     projectiles.clear()
@@ -1850,7 +2248,7 @@ def lan_start_coop_game(reset_duel=False):
     screen_mode = "playing"
     can_resume = True
     reset_game(keep_players=True)
-    _host_send_all({"type": "start", "level": cur_level, "rm": room_mode, "ds": list(duel_score)})
+    _host_send_all({"type": "start", "level": cur_level, "rm": room_mode, "df": difficulty, "md": round_mod, "ds": list(duel_score)})
 
 
 def in_box(x, y, box):
@@ -1903,14 +2301,40 @@ def select_weapon(index):
         select_weapon_p(get_local_player(), index)
 
 
+def apply_perk_p(p, perk_id):
+    if perk_id not in PERK_BY_ID:
+        return
+    pks = p.setdefault("perks", {})
+    pks[perk_id] = pks.get(perk_id, 0) + 1
+    if perk_id == "titan":
+        p["max_hp"] += 25
+        p["hp"] = p["max_hp"]
+
+
+def pick_perk(idx):
+    global perk_choices
+    if not (0 <= idx < len(perk_choices)):
+        return
+    pk = perk_choices[idx]
+    p = get_local_player()
+    apply_perk_p(p, pk["id"])
+    perk_choices = []
+    play_sfx("coin")
+    ex, egy = _player_slot_pos(p)
+    floating_texts.append({"x": ex, "y": egy - 120 * current_sc, "text": f"+{pk['name'].upper()}!", "color": pk["col"], "life": 35})
+
+
 def kill_boss_if_dead(bx, by):
-    global boss, score
+    global boss, score, perk_choices
     if boss is None or boss["hp"] > 0:
         return
-    reward = boss["reward"] * boss["tier"]
+    reward = boss["reward"] * boss["tier"] * DIFFS[difficulty]["rew"]
     score += reward
     for p in players:
         p["coins"] += reward
+        vamp = p.get("perks", {}).get("vampire", 0)
+        if vamp > 0 and p["hp"] > 0:
+            p["hp"] = min(p["max_hp"], p["hp"] + 6 * vamp)
     floating_texts.append({"x": bx, "y": by - 20 * current_sc, "text": f"БОСС ПОВЕРЖЕН! +${reward}", "color": "#FFD700", "life": 35})
     for _ in range(20):
         ang = random.uniform(0, 6.28)
@@ -1927,6 +2351,13 @@ def kill_boss_if_dead(bx, by):
         progress_data["bosses_killed"] += 1
         record_score_progress()
         trigger_vibrate(55)
+        if net_mode == "solo" and len(players) == 1:
+            perk_choices = random.sample(ROGUELIKE_PERKS, 3)
+        elif not (room_mode == "duel" and net_mode != "solo"):
+            pk = random.choice(ROGUELIKE_PERKS)
+            for pl in players:
+                apply_perk_p(pl, pk["id"])
+            floating_texts.append({"x": win_w / 2, "y": win_h * 0.35, "text": f"БОНУС КОМАНДЫ: {pk['name']}!", "color": pk["col"], "life": 40})
 
 
 def _player_slot_pos(p):
@@ -1944,6 +2375,7 @@ def do_jump_p(p):
     if net_mode == "solo" and (paused or shop_open):
         return
     if p["jumps_left"] > 0:
+        p["crouch_timer"] = 0.0
         is_air_jump = (p["jump_y"] > 0.0)
         p["jump_vy"] = p["jump_power"] * (0.92 if is_air_jump else 1.0)
         p["jumps_left"] -= 1
@@ -1966,6 +2398,48 @@ def do_jump():
         do_jump_p(get_local_player())
 
 
+def do_crouch_p(p):
+    if menu_open or game_over or p["hp"] <= 0:
+        return
+    if net_mode == "solo" and (paused or shop_open):
+        return
+    p["crouch_timer"] = 0.85
+    if p["jump_y"] > 0.0 or p["jump_vy"] > 0.0:
+        p["jump_vy"] = min(p["jump_vy"], -12.5)
+
+
+def do_crouch():
+    if net_mode == "client":
+        if not menu_open and not game_over:
+            get_local_player()["crouch_timer"] = 0.85
+            lan_send_client({"type": "crouch"})
+    else:
+        do_crouch_p(get_local_player())
+
+
+def use_block_shield_p(p):
+    if menu_open or game_over or p["hp"] <= 0:
+        return
+    if net_mode == "solo" and (paused or shop_open):
+        return
+    if p.get("block_shield") or p.get("block_shield_cd", 0.0) > 0.0:
+        return
+    p["block_shield"] = True
+    p["block_shield_cd"] = 10.0
+    play_sfx("coin")
+    ele_x, ground_y = _player_slot_pos(p)
+    esc = current_sc * get_player_lvl(p)["scale"]
+    floating_texts.append({"x": ele_x, "y": ground_y - 125 * esc, "text": "ЩИТ 1 УДАР!", "color": "#4CC9F0", "life": 24})
+
+
+def use_block_shield():
+    if net_mode == "client":
+        if not menu_open and not game_over:
+            lan_send_client({"type": "block_shield"})
+    else:
+        use_block_shield_p(get_local_player())
+
+
 def use_ability_p(p):
     global boss
     if menu_open or game_over or p["hp"] <= 0 or p["ability_cd"] > 0.0:
@@ -1975,7 +2449,8 @@ def use_ability_p(p):
 
     lvl = get_player_lvl(p)
     animal = lvl["animal"]
-    p["ability_cd"] = lvl["ability_cd"]
+    qa = p.get("perks", {}).get("quick_ab", 0)
+    p["ability_cd"] = lvl["ability_cd"] * (0.70 ** qa)
     p["ability_active"] = lvl["ability_dur"]
     play_sfx("roar")
 
@@ -1986,6 +2461,89 @@ def use_ability_p(p):
 
     if animal == "indian":
         floating_texts.append({"x": ele_x, "y": mount_cy - 65 * esc, "text": "СПРЯТАЛСЯ 5с!", "color": "#FFD166", "life": 28})
+    elif animal == "hippo":
+        boss_projectiles.clear()
+        heal = min(20, p["max_hp"] - p["hp"])
+        p["hp"] += heal
+        trigger_shake(8, 5.0)
+        explosions.append({"x": ele_x + 15 * esc, "y": mount_cy, "r": 16 * current_sc, "max_r": 120 * current_sc, "color": "#4CC9F0", "life": 14})
+        if room_mode == "duel" and net_mode != "solo":
+            projectiles[:] = [pr for pr in projectiles if pr.get("team") == p.get("team")]
+            for i_e, en in enumerate(players):
+                if en.get("team") != p.get("team") and en["hp"] > 0:
+                    ex_e, egy_e = get_elephant_slot(i_e, len(players), win_w, win_h, current_sc, p=en)
+                    en_esc = current_sc * get_player_lvl(en)["scale"]
+                    _damage_player(en, 6, ex_e, egy_e - 125 * en_esc, current_sc, en_esc, 15)
+        for obs in obstacles:
+            obs["broken"] = True
+        floating_texts.append({"x": ele_x, "y": mount_cy - 65 * esc, "text": f"ВОЛНА! +{heal} HP" if heal > 0 else "ВОЛНА!", "color": "#4CC9F0", "life": 28})
+    elif animal == "rhino":
+        boss_projectiles.clear()
+        trigger_shake(10, 6.5)
+        explosions.append({"x": ele_x + 25 * esc, "y": mount_cy, "r": 16 * current_sc, "max_r": 115 * current_sc, "color": "#FF6B35", "life": 14})
+        if room_mode == "duel" and net_mode != "solo":
+            for i_e, en in enumerate(players):
+                if en.get("team") != p.get("team") and en["hp"] > 0:
+                    ex_e, egy_e = get_elephant_slot(i_e, len(players), win_w, win_h, current_sc, p=en)
+                    en_esc = current_sc * get_player_lvl(en)["scale"]
+                    _damage_player(en, 12, ex_e, egy_e - 125 * en_esc, current_sc, en_esc, 15)
+        for obs in obstacles:
+            obs["broken"] = True
+        floating_texts.append({"x": ele_x + 15 * esc, "y": mount_cy - 65 * esc, "text": "ПРОРЫВ 3.5с!", "color": "#FF6B35", "life": 28})
+        if boss is not None:
+            boss["hp"] -= 8
+            boss["hit_flash"] = 6
+            bx = boss["x"] * win_w
+            by = boss["y"] * horizon_y if boss["mode"] == "air" else win_h / 2 + 80 * current_sc - 34 * current_sc
+            floating_texts.append({"x": bx, "y": by - 16 * current_sc, "text": "-8", "color": "#FF6B35", "life": 20})
+            kill_boss_if_dead(bx, by)
+    elif animal == "titanoboa":
+        boss_projectiles.clear()
+        trigger_shake(7, 4.5)
+        explosions.append({"x": ele_x + 25 * esc, "y": mount_cy, "r": 14 * current_sc, "max_r": 115 * current_sc, "color": "#52B788", "life": 14})
+        if room_mode == "duel" and net_mode != "solo":
+            for i_e, en in enumerate(players):
+                if en.get("team") != p.get("team") and en["hp"] > 0:
+                    ex_e, egy_e = get_elephant_slot(i_e, len(players), win_w, win_h, current_sc, p=en)
+                    en_esc = current_sc * get_player_lvl(en)["scale"]
+                    _damage_player(en, 11, ex_e, egy_e - 125 * en_esc, current_sc, en_esc, 15)
+        for obs in obstacles:
+            obs["broken"] = True
+        floating_texts.append({"x": ele_x + 15 * esc, "y": mount_cy - 65 * esc, "text": "УДУШЕНИЕ 2.5с!", "color": "#7AE582", "life": 28})
+        if boss is not None:
+            boss["hp"] -= 10
+            boss["hit_flash"] = 6
+            bx = boss["x"] * win_w
+            by = boss["y"] * horizon_y if boss["mode"] == "air" else win_h / 2 + 80 * current_sc - 34 * current_sc
+            floating_texts.append({"x": bx, "y": by - 16 * current_sc, "text": "-10", "color": "#7AE582", "life": 20})
+            kill_boss_if_dead(bx, by)
+    elif animal == "caldera_lizard":
+        boss_projectiles.clear()
+        trigger_shake(10, 6.5)
+        explosions.append({"x": ele_x + 25 * esc, "y": mount_cy, "r": 18 * current_sc, "max_r": 140 * current_sc, "color": "#FF6B35", "life": 16})
+        if room_mode == "duel" and net_mode != "solo":
+            for i_e, en in enumerate(players):
+                if en.get("team") != p.get("team") and en["hp"] > 0:
+                    ex_e, egy_e = get_elephant_slot(i_e, len(players), win_w, win_h, current_sc, p=en)
+                    en_esc = current_sc * get_player_lvl(en)["scale"]
+                    _damage_player(en, 13, ex_e, egy_e - 125 * en_esc, current_sc, en_esc, 15)
+        else:
+            for b in birds:
+                if 0.0 <= b["x"] <= 1.0:
+                    bx_b = b["x"] * win_w
+                    by_b = b["y"] * horizon_y
+                    _kill_bird_hit(b, p, bx_b, by_b, current_sc, False)
+                    b.update(make_bird())
+        for obs in obstacles:
+            obs["broken"] = True
+        floating_texts.append({"x": ele_x + 15 * esc, "y": mount_cy - 65 * esc, "text": "ЛАВА 3.0с!", "color": "#FF9F1C", "life": 28})
+        if boss is not None:
+            boss["hp"] -= 9
+            boss["hit_flash"] = 6
+            bx = boss["x"] * win_w
+            by = boss["y"] * horizon_y if boss["mode"] == "air" else win_h / 2 + 80 * current_sc - 34 * current_sc
+            floating_texts.append({"x": bx, "y": by - 16 * current_sc, "text": "-9", "color": "#FF6B35", "life": 20})
+            kill_boss_if_dead(bx, by)
     elif animal == "mammoth":
         boss_projectiles.clear()
         trigger_shake(10, 6.0)
@@ -2034,6 +2592,17 @@ def use_ability():
         use_ability_p(get_local_player())
 
 
+def send_emote(txt):
+    if txt not in QUICK_EMOTES:
+        return
+    if net_mode == "client":
+        lan_send_client({"type": "emote", "txt": txt})
+    else:
+        p = get_local_player()
+        p["chat_text"] = txt
+        p["chat_timer"] = 3.0
+
+
 def shoot_angle_p(p, angle):
     if p["hp"] <= 0:
         return
@@ -2052,28 +2621,36 @@ def shoot_angle_p(p, angle):
     bx = gx + math.cos(angle) * muzzle
     by = gy + math.sin(angle) * muzzle
 
-    for _ in range(w_def["pellets"]):
-        sp = random.uniform(-w_def["spread"], w_def["spread"]) if w_def["pellets"] > 1 else 0.0
-        ang = angle + sp
-        projectiles.append({
-            "x": bx, "y": by,
-            "vx": math.cos(ang) * spd,
-            "vy": math.sin(ang) * spd,
-            "kind": w_def["id"],
-            "grav": w_def["gravity"] * current_sc,
-            "pierce": w_def["pierce"],
-            "dmg": w_def["dmg"],
-            "crit": (random.random() < 0.15),
-            "hit_boss": False,
-            "owner": p["id"],
-            "team": p.get("team", 0),
-            "age": 0,
-            "ret": False,
-            "spin": 0.0,
-        })
+    has_fire = (p.get("fire_timer", 0.0) > 0.0)
+    proj_dmg = max(w_def["dmg"] + 1, int(round(w_def["dmg"] * 1.5))) if has_fire else w_def["dmg"]
+    grav_mod = 0.55 if round_mod == "low_grav" else 1.0
+    ms_lvl = p.get("perks", {}).get("multishot", 0)
+    extra_offs = [0.0] + [0.11 * ((i // 2) + 1) * (1 if i % 2 == 0 else -1) for i in range(min(4, ms_lvl))]
+    for ex_off in extra_offs:
+        for _ in range(w_def["pellets"]):
+            sp = random.uniform(-w_def["spread"], w_def["spread"]) if w_def["pellets"] > 1 else 0.0
+            ang = angle + sp + ex_off
+            projectiles.append({
+                "x": bx, "y": by,
+                "vx": math.cos(ang) * spd,
+                "vy": math.sin(ang) * spd,
+                "kind": w_def["id"],
+                "grav": w_def["gravity"] * current_sc * grav_mod,
+                "pierce": w_def["pierce"],
+                "dmg": proj_dmg,
+                "crit": has_fire or (random.random() < 0.15),
+                "hit_boss": False,
+                "owner": p["id"],
+                "team": p.get("team", 0),
+                "age": 0,
+                "ret": False,
+                "spin": 0.0,
+            })
 
     wp["ammo"] -= 1
-    wp["cd_left"] = w_def["cooldown"]
+    cd_mult = 0.45 if p.get("rapid_timer", 0.0) > 0.0 else 1.0
+    fr_lvl = p.get("perks", {}).get("frenzy", 0)
+    wp["cd_left"] = w_def["cooldown"] * cd_mult * (0.76 ** fr_lvl)
     p["recoil"] = 9.0 if w_def["id"] in ("shotgun", "rocket") else 7.0
     play_sfx(w_def["id"])
     if w_def["id"] in ("rifle", "shotgun", "rocket"):
@@ -2165,10 +2742,26 @@ def handle_shop_click(key):
 
 
 def handle_pointer_move(px, py):
-    global mouse_x, mouse_y, last_aim_send
+    global mouse_x, mouse_y, last_aim_send, _swipe_used
     mouse_x, mouse_y = px, py
+    if menu_open and screen_mode == "ctrl_editor" and _drag_btn_key:
+        w = max(50.0, float(win_w))
+        h = max(50.0, float(win_h))
+        cb = progress_data.setdefault("custom_btns", {k: list(v) for k, v in DEFAULT_CUSTOM_BTNS.items()})
+        cb[_drag_btn_key] = [max(0.06, min(0.94, px / w)), max(0.16, min(0.93, py / h))]
+        return
     p = get_local_player()
-    if not menu_open and not shop_open and not game_over and (net_mode != "solo" or not paused):
+    if not menu_open and not shop_open and not perk_choices and not game_over and (net_mode != "solo" or not paused):
+        if pointer_held and progress_data.get("control_layout") == "swipe" and not _swipe_used:
+            dy_s = py - _touch_start[1]
+            if dy_s < -32 * max(0.8, current_sc):
+                do_jump()
+                _swipe_used = True
+                return
+            elif dy_s > 32 * max(0.8, current_sc):
+                do_crouch()
+                _swipe_used = True
+                return
         dx = mouse_x - p["gun_x"]
         dy = mouse_y - p["gun_y"]
         if math.hypot(dx, dy) >= 4:
@@ -2178,6 +2771,16 @@ def handle_pointer_move(px, py):
                 if now - last_aim_send >= 0.06:
                     last_aim_send = now
                     lan_send_client({"type": "aim", "ang": round(p["aim_angle"], 3)})
+
+
+def handle_pointer_up(px=0.0, py=0.0):
+    global pointer_held, fire_btn_held, _swipe_used, _drag_btn_key
+    pointer_held = False
+    fire_btn_held = False
+    _swipe_used = False
+    if _drag_btn_key is not None:
+        _drag_btn_key = None
+        save_progress()
 
 
 def _return_to_start_menu():
@@ -2226,9 +2829,37 @@ def _cycle_local_duel_ele():
         lan_send_client({"type": "set_ele", "ele": nxt})
 
 
+def _cycle_difficulty():
+    global difficulty
+    idx = DIFF_ORDER.index(difficulty) if difficulty in DIFF_ORDER else 1
+    difficulty = DIFF_ORDER[(idx + 1) % len(DIFF_ORDER)]
+
+
+def _cycle_round_mod():
+    global round_mod
+    idx = MOD_ORDER.index(round_mod) if round_mod in MOD_ORDER else 0
+    round_mod = MOD_ORDER[(idx + 1) % len(MOD_ORDER)]
+
+
+def _save_nick_and_sync():
+    nm = (progress_data.get("player_name", "") or "").strip()[:14]
+    if not nm:
+        nm = "Игрок"
+    progress_data["player_name"] = nm
+    save_progress()
+    with net_lock:
+        lp = get_local_player()
+        lp["name"] = nm
+    if net_mode == "client":
+        lan_send_client({"type": "set_name", "name": nm})
+    elif net_mode == "host":
+        lan_broadcast_lobby()
+
+
 def handle_pointer_down(px, py, button=1):
     global paused, shop_open, menu_open, game_over, mouse_x, mouse_y, screen_mode, ip_input, cur_level
     global pin_required, pin_input, pending_join_room, sound_enabled, music_enabled, lan_status
+    global auto_fire, chat_menu_open, pointer_held, fire_btn_held, _touch_start, _swipe_used, _drag_btn_key
     mouse_x, mouse_y = px, py
 
     if button == 3:
@@ -2237,6 +2868,10 @@ def handle_pointer_down(px, py, button=1):
 
     if button != 1:
         return
+
+    pointer_held = True
+    _touch_start = (px, py)
+    _swipe_used = False
 
     if menu_open:
         if screen_mode == "start_menu":
@@ -2248,15 +2883,92 @@ def handle_pointer_down(px, py, button=1):
                 screen_mode = "lan_menu"
             elif "profile" in ui_boxes and in_box(px, py, ui_boxes["profile"]):
                 screen_mode = "profile"
+            elif "controls" in ui_boxes and in_box(px, py, ui_boxes["controls"]):
+                screen_mode = "controls"
+            return
+        elif screen_mode == "controls":
+            if "back" in ui_boxes and in_box(px, py, ui_boxes["back"]):
+                screen_mode = "start_menu"
+                return
+            for cl in CTRL_LAYOUTS:
+                kb = f"ctrl_lay_{cl}"
+                if kb in ui_boxes and in_box(px, py, ui_boxes[kb]):
+                    progress_data["control_layout"] = cl
+                    save_progress()
+                    return
+            for sk_id, _, _ in CTRL_SCALES:
+                kb = f"ctrl_sz_{sk_id}"
+                if kb in ui_boxes and in_box(px, py, ui_boxes[kb]):
+                    progress_data["btn_scale"] = sk_id
+                    save_progress()
+                    return
+            if "ctrl_auto" in ui_boxes and in_box(px, py, ui_boxes["ctrl_auto"]):
+                auto_fire = not auto_fire
+                progress_data["auto_fire"] = auto_fire
+                save_progress()
+                return
+            if "ctrl_fire" in ui_boxes and in_box(px, py, ui_boxes["ctrl_fire"]):
+                progress_data["show_fire_btn"] = not bool(progress_data.get("show_fire_btn", False))
+                save_progress()
+                return
+            if "open_editor" in ui_boxes and in_box(px, py, ui_boxes["open_editor"]):
+                progress_data["control_layout"] = "custom"
+                save_progress()
+                screen_mode = "ctrl_editor"
+                return
+            return
+        elif screen_mode == "ctrl_editor":
+            if "ed_done" in ui_boxes and in_box(px, py, ui_boxes["ed_done"]):
+                _drag_btn_key = None
+                save_progress()
+                screen_mode = "controls"
+                return
+            if "ed_reset" in ui_boxes and in_box(px, py, ui_boxes["ed_reset"]):
+                progress_data["custom_btns"] = {k: list(v) for k, v in DEFAULT_CUSTOM_BTNS.items()}
+                save_progress()
+                return
+            if "ed_fire" in ui_boxes and in_box(px, py, ui_boxes["ed_fire"]):
+                progress_data["show_fire_btn"] = not bool(progress_data.get("show_fire_btn", False))
+                save_progress()
+                return
+            for bk in DEFAULT_CUSTOM_BTNS:
+                kb = f"drag_{bk}"
+                if kb in ui_boxes and in_box(px, py, ui_boxes[kb]):
+                    _drag_btn_key = bk
+                    return
             return
         elif screen_mode == "profile":
             if "back" in ui_boxes and in_box(px, py, ui_boxes["back"]):
                 screen_mode = "start_menu"
                 return
+            if "edit_nick" in ui_boxes and in_box(px, py, ui_boxes["edit_nick"]):
+                screen_mode = "edit_nick"
+                return
             for sid in SKIN_IDS:
                 k = f"skin_{sid}"
                 if k in ui_boxes and in_box(px, py, ui_boxes[k]):
                     equip_skin(sid)
+                    return
+            return
+        elif screen_mode == "edit_nick":
+            if ("back" in ui_boxes and in_box(px, py, ui_boxes["back"])) or ("nick_ok" in ui_boxes and in_box(px, py, ui_boxes["nick_ok"])):
+                _save_nick_and_sync()
+                screen_mode = "profile"
+                return
+            if "nick_del" in ui_boxes and in_box(px, py, ui_boxes["nick_del"]):
+                progress_data["player_name"] = progress_data.get("player_name", "")[:-1]
+                return
+            presets = ["ЛЕВ", "СЛОН", "ТИГР", "ПРО", "БОСС"]
+            for i, pr_name in enumerate(presets):
+                kb = f"nick_pre_{i}"
+                if kb in ui_boxes and in_box(px, py, ui_boxes[kb]):
+                    progress_data["player_name"] = pr_name
+                    return
+            for k, box in ui_boxes.items():
+                if k.startswith("nick_ch_") and in_box(px, py, box):
+                    cur_n = progress_data.get("player_name", "")
+                    if len(cur_n) < 14:
+                        progress_data["player_name"] = cur_n + k[8:]
                     return
             return
         elif screen_mode == "level_select":
@@ -2265,6 +2977,12 @@ def handle_pointer_down(px, py, button=1):
                 return
             if "back" in ui_boxes and in_box(px, py, ui_boxes["back"]):
                 screen_mode = "start_menu"
+                return
+            if "cycle_diff" in ui_boxes and in_box(px, py, ui_boxes["cycle_diff"]):
+                _cycle_difficulty()
+                return
+            if "cycle_mod" in ui_boxes and in_box(px, py, ui_boxes["cycle_mod"]):
+                _cycle_round_mod()
                 return
             if "boss_rush" in ui_boxes and in_box(px, py, ui_boxes["boss_rush"]):
                 start_boss_rush()
@@ -2298,6 +3016,14 @@ def handle_pointer_down(px, py, button=1):
                 return
             if "toggle_pin" in ui_boxes and in_box(px, py, ui_boxes["toggle_pin"]):
                 pin_required = not pin_required
+                return
+            if "cycle_diff" in ui_boxes and in_box(px, py, ui_boxes["cycle_diff"]):
+                _cycle_difficulty()
+                lan_broadcast_lobby()
+                return
+            if "cycle_mod" in ui_boxes and in_box(px, py, ui_boxes["cycle_mod"]):
+                _cycle_round_mod()
+                lan_broadcast_lobby()
                 return
             if "my_ele" in ui_boxes and in_box(px, py, ui_boxes["my_ele"]):
                 _cycle_local_duel_ele()
@@ -2414,6 +3140,13 @@ def handle_pointer_down(px, py, button=1):
                 return
         return
 
+    if perk_choices:
+        for idx_pk, box_pk in perk_boxes.items():
+            if in_box(px, py, box_pk):
+                pick_perk(idx_pk)
+                return
+        return
+
     if in_box(px, py, sound_btn_box):
         sound_enabled = not sound_enabled
         return
@@ -2422,6 +3155,24 @@ def handle_pointer_down(px, py, button=1):
         music_enabled = not music_enabled
         update_music()
         return
+
+    if in_box(px, py, auto_btn_box):
+        auto_fire = not auto_fire
+        progress_data["auto_fire"] = auto_fire
+        save_progress()
+        return
+
+    if in_box(px, py, chat_btn_box):
+        chat_menu_open = not chat_menu_open
+        return
+
+    if chat_menu_open:
+        for em_txt, em_box in emote_boxes.items():
+            if in_box(px, py, em_box):
+                send_emote(em_txt)
+                chat_menu_open = False
+                return
+        chat_menu_open = False
 
     if in_box(px, py, menu_btn_box):
         _open_menu_preserve_game()
@@ -2446,6 +3197,10 @@ def handle_pointer_down(px, py, button=1):
         do_jump()
         return
 
+    if in_box(px, py, crouch_btn_box):
+        do_crouch()
+        return
+
     if in_box(px, py, switch_btn_box):
         cycle_weapon()
         return
@@ -2456,6 +3211,21 @@ def handle_pointer_down(px, py, button=1):
 
     if in_box(px, py, ability_btn_box):
         use_ability()
+        return
+
+    if in_box(px, py, block_shield_btn_box):
+        use_block_shield()
+        return
+
+    if in_box(px, py, fire_btn_box):
+        fire_btn_held = True
+        p_loc = get_local_player()
+        if net_mode == "client":
+            if p_loc["hp"] > 0 and not p_loc["reloading"] and p_loc["weapons"][p_loc["cur_w"]]["cd_left"] <= 0.0:
+                play_sfx(WEAPONS[p_loc["cur_w"]]["id"])
+                lan_send_client({"type": "shoot", "ang": round(p_loc["aim_angle"], 4)})
+        else:
+            shoot_angle_p(p_loc, p_loc["aim_angle"])
         return
 
     shoot_at(px, py)
@@ -2479,26 +3249,52 @@ def handle_key_down(key):
             elif key == "3":
                 screen_mode = "profile"
                 return True
+            elif key == "4":
+                screen_mode = "controls"
+                return True
+            return False
+        elif screen_mode == "controls":
+            if key == "escape":
+                screen_mode = "start_menu"
+                return True
+            if key in ("1", "2", "3", "4", "5"):
+                progress_data["control_layout"] = CTRL_LAYOUTS[int(key) - 1]
+                save_progress()
+                return True
+            return False
+        elif screen_mode == "ctrl_editor":
+            if key == "escape":
+                save_progress()
+                screen_mode = "controls"
+                return True
             return False
         elif screen_mode == "profile":
             if key == "escape":
                 screen_mode = "start_menu"
                 return True
             return False
+        elif screen_mode == "edit_nick":
+            if key in ("escape", "enter", "numpadenter"):
+                _save_nick_and_sync()
+                screen_mode = "profile"
+                return True
+            elif key == "backspace":
+                progress_data["player_name"] = progress_data.get("player_name", "")[:-1]
+                return True
+            elif len(key) == 1 and (key.isalnum() or key in ("_", "-", " ")):
+                cur_n = progress_data.get("player_name", "")
+                if len(cur_n) < 14:
+                    progress_data["player_name"] = cur_n + key
+                return True
+            return False
         elif screen_mode == "level_select":
             if key == "escape":
                 screen_mode = "start_menu"
                 return True
-            if key == "1":
-                select_level(LEVEL_ORDER[0])
+            if key in ("1", "2", "3", "4", "5", "6", "7"):
+                select_level(LEVEL_ORDER[int(key) - 1])
                 return True
-            elif key == "2":
-                select_level(LEVEL_ORDER[1])
-                return True
-            elif key == "3":
-                select_level(LEVEL_ORDER[2])
-                return True
-            elif key == "4":
+            elif key == "8":
                 start_boss_rush()
                 return True
             return False
@@ -2533,7 +3329,7 @@ def handle_key_down(key):
             elif key in ("enter", "numpadenter", "spacebar"):
                 lan_start_coop_game(reset_duel=True)
                 return True
-            elif key in ("1", "2", "3"):
+            elif key in ("1", "2", "3", "4", "5", "6", "7"):
                 cur_level = LEVEL_ORDER[int(key) - 1]
                 if room_mode == "coop":
                     with net_lock:
@@ -2619,11 +3415,23 @@ def handle_key_down(key):
     if shop_open or (net_mode == "solo" and paused):
         return False
 
+    if perk_choices:
+        if key in ("1", "2", "3"):
+            pick_perk(int(key) - 1)
+            return True
+        return False
+
     if key in ("spacebar", "w", "up"):
         do_jump()
         return True
+    elif key in ("s", "down", "c"):
+        do_crouch()
+        return True
     elif key == "f":
         use_ability()
+        return True
+    elif key == "g":
+        use_block_shield()
         return True
     elif key == "r":
         start_reload()
@@ -2933,6 +3741,25 @@ def draw_cloud(surf, x, y, s, sc):
 
 def draw_background_hills(surf, W, horizon_y, sc):
     lvl = LEVELS[cur_level]
+    if cur_level == "volcano":
+        draw_oval(surf, -W * 0.2, horizon_y - 48 * sc, W * 0.6, horizon_y + 90 * sc, fill=lvl["hill2"])
+        vx, vy = W * 0.68, horizon_y - 125 * sc
+        draw_poly(surf, [(W * 0.34, horizon_y + 10 * sc), (vx - 26 * sc, vy), (vx + 26 * sc, vy), (W * 1.02, horizon_y + 10 * sc)], fill=lvl["hill1"])
+        draw_poly(surf, [(vx - 26 * sc, vy), (vx + 26 * sc, vy), (vx + 10 * sc, vy + 18 * sc), (vx - 10 * sc, vy + 18 * sc)], fill="#FF6B35")
+        draw_oval(surf, vx - 18 * sc, vy - 26 * sc, vx + 18 * sc, vy - 2 * sc, fill="#6C584C")
+        return
+    if cur_level == "swamp":
+        draw_oval(surf, -W * 0.15, horizon_y - 34 * sc, W * 0.55, horizon_y + 70 * sc, fill=lvl["hill2"])
+        draw_oval(surf, W * 0.45, horizon_y - 40 * sc, W * 1.15, horizon_y + 72 * sc, fill=lvl["hill1"])
+        draw_rect(surf, 0, horizon_y - 10 * sc, W, 16 * sc, fill="#2A5B56")
+        draw_line_seg(surf, W * 0.12, horizon_y - 3 * sc, W * 0.36, horizon_y - 3 * sc, 2 * sc, "#74C69D")
+        draw_line_seg(surf, W * 0.58, horizon_y - 5 * sc, W * 0.84, horizon_y - 5 * sc, 2 * sc, "#74C69D")
+        return
+    if cur_level == "steppe":
+        draw_oval(surf, -W * 0.15, horizon_y - 26 * sc, W * 0.72, horizon_y + 78 * sc, fill=lvl["hill2"])
+        draw_oval(surf, W * 0.48, horizon_y - 30 * sc, W * 1.25, horizon_y + 82 * sc, fill=lvl["hill1"])
+        draw_rect(surf, 0, horizon_y - 6 * sc, W, 12 * sc, fill="#C9A255")
+        return
     if cur_level == "mountains":
         peaks = [
             (-0.05, 0.14, 0.34, 108, lvl["hill2"], True),
@@ -2968,6 +3795,23 @@ def draw_tree(surf, x, base_y, s, sc):
         draw_smooth_line(surf, [(x - 2 * u, base_y - 32 * u), (x + 26 * u, base_y - 56 * u)], max(1, 4.5 * u), "#5C3D24")
         draw_oval(surf, x - 52 * u, base_y - 70 * u, x + 52 * u, base_y - 48 * u, fill="#3F5220")
         draw_oval(surf, x - 40 * u, base_y - 76 * u, x + 40 * u, base_y - 54 * u, fill="#556B2F")
+    elif cur_level == "swamp":
+        draw_smooth_line(surf, [(x, base_y + 2 * u), (x + 4 * u, base_y - 28 * u), (x - 2 * u, base_y - 54 * u)], max(2, 7.5 * u), "#3E2F26")
+        draw_oval(surf, x - 34 * u, base_y - 72 * u, x + 32 * u, base_y - 40 * u, fill="#2D6A4F")
+        for mx in (-24, -12, 0, 12, 22):
+            draw_line_seg(surf, x + mx * u, base_y - 48 * u, x + (mx - 2) * u, base_y - 18 * u, max(1.5, 2.2 * u), "#74A57F")
+    elif cur_level == "steppe":
+        draw_smooth_line(surf, [(x, base_y + 2 * u), (x - 10 * u, base_y - 26 * u)], max(1.5, 4 * u), "#6C584C")
+        draw_smooth_line(surf, [(x - 4 * u, base_y - 12 * u), (x + 16 * u, base_y - 30 * u)], max(1.5, 3 * u), "#6C584C")
+        draw_oval(surf, x - 24 * u, base_y - 38 * u, x + 6 * u, base_y - 20 * u, fill="#BC8A3E")
+        draw_oval(surf, x + 4 * u, base_y - 36 * u, x + 28 * u, base_y - 22 * u, fill="#D4A373")
+    elif cur_level == "jungle":
+        draw_smooth_line(surf, [(x, base_y + 2 * u), (x + 6 * u, base_y - 30 * u), (x + 2 * u, base_y - 60 * u)], max(2, 7 * u), "#6F4E37")
+        for dx, dy in [(-32, -52), (32, -52), (-24, -72), (24, -70), (0, -78)]:
+            draw_oval(surf, x + dx * u - 14 * u, base_y + dy * u - 6 * u, x + dx * u + 16 * u, base_y + dy * u + 8 * u, fill="#2D6A4F" if dy < -60 else "#52B788")
+    elif cur_level == "volcano":
+        draw_poly(surf, [(x - 12 * u, base_y + 2 * u), (x - 3 * u, base_y - 52 * u), (x + 12 * u, base_y + 2 * u)], fill="#291818", outline="#591A1A", width=1.4)
+        draw_oval(surf, x - 5 * u, base_y - 60 * u, x + 6 * u, base_y - 50 * u, fill="#FF6B35")
     else:
         snow = (cur_level == "winter")
         draw_smooth_line(surf, [(x, base_y + 2 * u), (x, base_y - 26 * u)], max(2, 6 * u), "#4A321F")
@@ -2991,6 +3835,24 @@ def draw_obstacle(surf, ox, ground_y, obs, sc):
         return
     k = obs["kind"]
     ow = max(1.5, 2 * sc)
+    if obs.get("duck") or str(k).startswith("duck_"):
+        hy_bot = ground_y - 72 * sc
+        hy_top = ground_y - 118 * sc
+        if k == "duck_ice":
+            draw_rect(surf, ox - 24 * sc, hy_top, 48 * sc, 24 * sc, fill="#90E0EF", outline="#0077B6", width=ow)
+            for ix in (-14, 0, 14):
+                draw_poly(surf, [(ox + (ix - 6) * sc, hy_top + 22 * sc), (ox + ix * sc, hy_bot + 4 * sc), (ox + (ix + 6) * sc, hy_top + 22 * sc)], fill="#CAF0F8", outline="#0077B6", width=1.2)
+        elif k == "duck_rock":
+            draw_line_seg(surf, ox + 20 * sc, hy_top + 18 * sc, ox + 52 * sc, hy_top + 18 * sc, 2.5 * sc, "#FF9F1C")
+            draw_oval(surf, ox - 26 * sc, hy_top + 4 * sc, ox + 26 * sc, hy_bot + 2 * sc, fill="#495057", outline="#FF6B35", width=ow)
+            draw_oval(surf, ox - 12 * sc, hy_top + 12 * sc, ox + 12 * sc, hy_bot - 6 * sc, fill="#FF6B35")
+        else:
+            draw_rect(surf, ox - 28 * sc, hy_top + 12 * sc, 56 * sc, 28 * sc, fill="#5C3D24", outline="#1B4332", width=ow)
+            for lx in (-20, -4, 14):
+                draw_oval(surf, ox + lx * sc - 10 * sc, hy_top, ox + lx * sc + 12 * sc, hy_top + 22 * sc, fill="#40916C", outline="#1B4332", width=1.2)
+                draw_poly(surf, [(ox + (lx - 4) * sc, hy_bot - 4 * sc), (ox + lx * sc, hy_bot + 6 * sc), (ox + (lx + 4) * sc, hy_bot - 4 * sc)], fill="#FFD166")
+        draw_text(surf, ox, hy_top - 10 * sc, "ПРИГНИСЬ ▼", max(9, int(10 * sc)), "#FFD166")
+        return
     if k == "rock":
         draw_poly(
             surf,
@@ -3032,6 +3894,36 @@ def draw_obstacle(surf, ox, ground_y, obs, sc):
     elif k == "pine_stump":
         draw_rect(surf, ox - 16 * sc, ground_y - 26 * sc, 32 * sc, 29 * sc, fill="#5C4033", outline="#2F1B12", width=ow)
         draw_oval(surf, ox - 16 * sc, ground_y - 31 * sc, ox + 16 * sc, ground_y - 21 * sc, fill="#A47148", outline="#2F1B12", width=ow)
+    elif k == "reed_clump":
+        for rx_o, rh in [(-12, 34), (0, 42), (12, 30)]:
+            draw_line_seg(surf, ox + rx_o * sc, ground_y + 2 * sc, ox + rx_o * sc, ground_y - rh * sc, 2.5 * sc, "#52B788")
+            draw_oval(surf, ox + (rx_o - 3.5) * sc, ground_y - rh * sc, ox + (rx_o + 3.5) * sc, ground_y - (rh - 11) * sc, fill="#5C3D24")
+    elif k == "moss_log":
+        draw_rect(surf, ox - 26 * sc, ground_y - 22 * sc, 52 * sc, 24 * sc, fill="#4A3528", outline="#1B3B36", width=ow)
+        draw_arc_shape(surf, ox - 24 * sc, ground_y - 28 * sc, ox + 20 * sc, ground_y - 12 * sc, 0, 180, fill="#52B788", outline="#1B4332", width=1.2)
+    elif k == "swamp_stump":
+        draw_rect(surf, ox - 16 * sc, ground_y - 26 * sc, 32 * sc, 29 * sc, fill="#3E2F26", outline="#1B3B36", width=ow)
+        draw_oval(surf, ox - 22 * sc, ground_y - 8 * sc, ox + 24 * sc, ground_y + 4 * sc, fill="#40916C", outline="#1B4332")
+    elif k == "hay_bale":
+        draw_oval(surf, ox - 22 * sc, ground_y - 34 * sc, ox + 22 * sc, ground_y + 4 * sc, fill="#E9C46A", outline="#8C6D1F", width=ow)
+        draw_line_seg(surf, ox - 16 * sc, ground_y - 22 * sc, ox + 16 * sc, ground_y - 10 * sc, 1.8 * sc, "#B58432")
+        draw_line_seg(surf, ox - 16 * sc, ground_y - 10 * sc, ox + 16 * sc, ground_y - 22 * sc, 1.8 * sc, "#B58432")
+    elif k == "dry_bush":
+        draw_oval(surf, ox - 20 * sc, ground_y - 30 * sc, ox + 20 * sc, ground_y + 4 * sc, fill="#9C7A3C", outline="#5C4321", width=ow)
+        draw_oval(surf, ox - 12 * sc, ground_y - 24 * sc, ox + 12 * sc, ground_y - 4 * sc, fill="#BC8A3E")
+    elif k == "vine_log":
+        draw_rect(surf, ox - 26 * sc, ground_y - 22 * sc, 52 * sc, 24 * sc, fill="#5C4033", outline="#1B4332", width=ow)
+        draw_smooth_line(surf, [(ox - 18 * sc, ground_y - 22 * sc), (ox - 6 * sc, ground_y - 2 * sc), (ox + 10 * sc, ground_y - 20 * sc)], max(2, 3.5 * sc), "#52B788")
+    elif k == "bamboo":
+        for bx_o in (-10 * sc, 4 * sc):
+            draw_rect(surf, ox + bx_o - 5 * sc, ground_y - 40 * sc, 10 * sc, 42 * sc, fill="#52B788", outline="#1B4332", width=ow)
+            draw_line_seg(surf, ox + bx_o - 5 * sc, ground_y - 20 * sc, ox + bx_o + 5 * sc, ground_y - 20 * sc, 1.5 * sc, "#D8F3DC")
+    elif k == "lava_rock":
+        draw_poly(surf, [(ox - 24 * sc, ground_y + 4 * sc), (ox - 16 * sc, ground_y - 34 * sc), (ox + 6 * sc, ground_y - 36 * sc), (ox + 24 * sc, ground_y + 4 * sc)], fill="#2B1B17", outline="#FF6B35", width=ow)
+        draw_line_seg(surf, ox - 6 * sc, ground_y - 24 * sc, ox + 4 * sc, ground_y - 6 * sc, 2.5 * sc, "#FF9F1C")
+    elif k == "ember":
+        draw_oval(surf, ox - 22 * sc, ground_y - 26 * sc, ox + 22 * sc, ground_y + 6 * sc, fill="#591A1A", outline="#FFD166", width=ow)
+        draw_oval(surf, ox - 10 * sc, ground_y - 18 * sc, ox + 10 * sc, ground_y - 2 * sc, fill="#FF6B35")
     else:
         draw_oval(surf, ox - 24 * sc, ground_y - 28 * sc, ox + 6 * sc, ground_y + 4 * sc, fill="#4A5D23", outline="#283618", width=ow)
         draw_oval(surf, ox - 6 * sc, ground_y - 34 * sc, ox + 24 * sc, ground_y + 4 * sc, fill="#606C38", outline="#283618", width=ow)
@@ -3065,6 +3957,11 @@ def draw_shield_target(surf, sx, sy, sc, kind="shield"):
         draw_oval(surf, sx - r * 1.22, sy - r * 1.22, sx + r * 1.22, sy + r * 1.22, fill="#FFB703", outline="#FFFFFF", width=max(1.5, 2 * sc))
         draw_oval(surf, sx - r * 0.88, sy - r * 0.88, sx + r * 0.88, sy + r * 0.88, fill="#D97706", outline="#FFF3B0", width=1.4)
         draw_text(surf, sx, sy, "x2", max(9, int(11 * sc)), "#FFFFFF")
+    elif kind == "chest":
+        draw_rounded_rect(surf, sx - 17 * sc, sy - 13 * sc, sx + 17 * sc, sy + 13 * sc, 5 * sc, fill="#8D5524", outline="#FFD700", width=max(1.8, 2.4 * sc))
+        draw_rect(surf, sx - 17 * sc, sy - 4 * sc, 34 * sc, 4 * sc, fill="#FFD700")
+        draw_oval(surf, sx - 4 * sc, sy - 5 * sc, sx + 4 * sc, sy + 5 * sc, fill="#FFD700", outline="#241812", width=1.2)
+        draw_text(surf, sx, sy - 20 * sc, "СУНДУК!", max(8.5, int(9.5 * sc)), "#FFD700")
     else:
         draw_oval(surf, sx - r * 1.25, sy - r * 1.25, sx + r * 1.25, sy + r * 1.25, fill="#4CC9F0", outline="#FFFFFF", width=max(1.5, 2 * sc))
         draw_poly(
@@ -3290,14 +4187,128 @@ def draw_boss(surf, W, horizon_y, ground_y, sc):
         if warn:
             draw_text(surf, hx - 12 * sc, hy - 58 * sc, "РЫВОК!", max(12, int(15 * sc)), "#FF4D6D")
 
+    elif k == "heron":
+        bx, by = boss["x"] * W, boss["y"] * horizon_y
+        u = 2.4 * sc
+        wing = math.sin(boss["phase"] * 2.4) * 16 * u
+        body_col = "#FF8FA3" if flash else "#B8C4CC"
+        draw_smooth_line(surf, [(bx + 2 * u, by - 3 * u), (bx + 20 * u, by - wing * 0.9 - 10 * u)], max(3, 7 * u), "#7A8B99")
+        draw_oval(surf, bx - 15 * u, by - 8 * u, bx + 16 * u, by + 8 * u, fill=body_col, outline="#243440", width=ow)
+        draw_oval(surf, bx - 22 * u, by - 14 * u, bx - 10 * u, by - 2 * u, fill="#EDF2F4", outline="#243440", width=ow)
+        draw_poly(surf, [(bx - 12 * u, by - 12 * u), (bx + 2 * u, by - 18 * u), (bx - 8 * u, by - 8 * u)], fill="#2B2D42")
+        draw_poly(surf, [(bx - 21 * u, by - 10 * u), (bx - 42 * u, by - 6 * u), (bx - 21 * u, by - 3 * u)], fill="#FF9F1C", outline="#243440", width=1.3)
+        draw_oval(surf, bx - 18 * u, by - 10 * u, bx - 14 * u, by - 6 * u, fill="#FFD166")
+        draw_smooth_line(surf, [(bx - 2 * u, by), (bx + 16 * u, by - wing * 1.15)], max(3, 8 * u), body_col)
+    elif k == "falcon":
+        bx, by = boss["x"] * W, boss["y"] * horizon_y
+        u = 2.5 * sc
+        wing = math.sin(boss["phase"] * 2.7) * 18 * u
+        body_col = "#FFF3B0" if flash else "#8B5A2B"
+        draw_poly(surf, [(bx - 2 * u, by - 3 * u), (bx + 18 * u, by - wing - 12 * u), (bx + 20 * u, by - wing * 0.3)], fill="#A67B5B", outline="#3E2723", width=ow)
+        draw_oval(surf, bx - 16 * u, by - 9 * u, bx + 16 * u, by + 9 * u, fill=body_col, outline="#3E2723", width=ow)
+        draw_oval(surf, bx - 23 * u, by - 12 * u, bx - 7 * u, by + 2 * u, fill=body_col, outline="#3E2723", width=ow)
+        draw_poly(surf, [(bx - 22 * u, by - 7 * u), (bx - 33 * u, by - 2 * u), (bx - 21 * u, by + 1 * u)], fill="#FFD166", outline="#3E2723")
+        draw_oval(surf, bx - 18 * u, by - 8 * u, bx - 13 * u, by - 3 * u, fill="#FFD60A")
+        draw_poly(surf, [(bx - 4 * u, by), (bx + 15 * u, by - wing * 1.2 - 5 * u), (bx + 16 * u, by - wing * 0.2 + 4 * u)], fill="#C9A255", outline="#3E2723", width=ow)
+        if boss["state"] == "swoop_warn":
+            draw_text(surf, bx, by - 26 * u, "ПИКЕ!", max(12, int(15 * sc)), "#FF4D6D")
+    elif k == "toucan":
+        bx, by = boss["x"] * W, boss["y"] * horizon_y
+        u = 2.4 * sc
+        wing = math.sin(boss["phase"] * 2.5) * 16 * u
+        body_col = "#FF8FA3" if flash else "#1B1B1E"
+        draw_smooth_line(surf, [(bx + 2 * u, by - 3 * u), (bx + 20 * u, by - wing * 0.9 - 10 * u)], max(3, 7 * u), "#2D6A4F")
+        draw_oval(surf, bx - 15 * u, by - 9 * u, bx + 16 * u, by + 9 * u, fill=body_col, outline="#111111", width=ow)
+        draw_oval(surf, bx - 11 * u, by - 7 * u, bx - 1 * u, by + 6 * u, fill="#FFD166")
+        draw_oval(surf, bx - 22 * u, by - 11 * u, bx - 8 * u, by + 2 * u, fill=body_col, outline="#111111", width=ow)
+        draw_poly(surf, [(bx - 21 * u, by - 8 * u), (bx - 36 * u, by - 2 * u), (bx - 21 * u, by + 4 * u)], fill="#FF6B35", outline="#111111", width=1.4)
+        draw_oval(surf, bx - 17 * u, by - 7 * u, bx - 13 * u, by - 3 * u, fill="#4CC9F0")
+        draw_smooth_line(surf, [(bx - 2 * u, by), (bx + 15 * u, by - wing * 1.15)], max(3, 8 * u), body_col)
+    elif k == "phoenix":
+        bx, by = boss["x"] * W, boss["y"] * horizon_y
+        u = 2.5 * sc
+        wing = math.sin(boss["phase"] * 2.7) * 18 * u
+        body_col = "#FFF3B0" if flash else "#E63946"
+        draw_smooth_line(surf, [(bx + 12 * u, by + 2 * u), (bx + 32 * u, by + 8 * u), (bx + 42 * u, by - 2 * u)], max(3, 5 * u), "#FF9F1C")
+        draw_poly(surf, [(bx - 2 * u, by - 3 * u), (bx + 18 * u, by - wing - 12 * u), (bx + 20 * u, by - wing * 0.3)], fill="#FF9F1C", outline="#7B241C", width=ow)
+        draw_oval(surf, bx - 16 * u, by - 9 * u, bx + 16 * u, by + 9 * u, fill=body_col, outline="#7B241C", width=ow)
+        draw_oval(surf, bx - 23 * u, by - 12 * u, bx - 7 * u, by + 2 * u, fill=body_col, outline="#7B241C", width=ow)
+        draw_poly(surf, [(bx - 16 * u, by - 11 * u), (bx - 10 * u, by - 21 * u), (bx - 8 * u, by - 10 * u)], fill="#FFD166")
+        draw_oval(surf, bx - 18 * u, by - 8 * u, bx - 13 * u, by - 3 * u, fill="#FFF3B0")
+        draw_poly(surf, [(bx - 4 * u, by), (bx + 15 * u, by - wing * 1.2 - 5 * u), (bx + 16 * u, by - wing * 0.2 + 4 * u)], fill="#FFD166", outline="#7B241C", width=ow)
+        if boss["state"] == "swoop_warn":
+            draw_text(surf, bx, by - 26 * u, "ПИКЕ!", max(12, int(15 * sc)), "#FF4D6D")
+    elif k == "anaconda":
+        hx = boss["x"] * W
+        hy = ground_y - 26 * sc
+        warn = (boss["state"] == "warn")
+        body_c = "#FF8FA3" if flash else ("#E63946" if warn else "#2D6A4F")
+        draw_oval(surf, hx - 52 * sc, ground_y - 6 * sc, hx + 64 * sc, ground_y + 10 * sc, fill=LEVELS[cur_level]["shadow_color"])
+        wv = math.sin(boss["phase"] * 2.4) * 14 * sc
+        draw_smooth_line(surf, [(hx - 36 * sc, hy), (hx - 6 * sc, hy - wv), (hx + 24 * sc, hy + wv), (hx + 56 * sc, ground_y - 10 * sc)], max(6, 22 * sc), body_c)
+        draw_oval(surf, hx - 62 * sc, hy - 18 * sc, hx - 22 * sc, hy + 10 * sc, fill="#40916C", outline="#1B4332", width=ow)
+        draw_oval(surf, hx - 50 * sc, hy - 12 * sc, hx - 41 * sc, hy - 4 * sc, fill="#FFD166", outline="#111111")
+        draw_line_seg(surf, hx - 62 * sc, hy - 2 * sc, hx - 74 * sc, hy - 4 * sc, 2 * sc, "#FF4D6D")
+        if warn:
+            draw_text(surf, hx - 10 * sc, hy - 40 * sc, "БРОСОК!", max(12, int(15 * sc)), "#FF4D6D")
+    elif k in ("swamp_croc", "bison", "lavacroc", "magma_golem", "gorilla"):
+        hx = boss["x"] * W
+        hy = ground_y - (28 if k in ("swamp_croc", "lavacroc") else 44) * sc
+        warn = (boss["state"] == "warn")
+        draw_oval(surf, hx - 60 * sc, ground_y - 6 * sc, hx + 60 * sc, ground_y + 10 * sc, fill=LEVELS[cur_level]["shadow_color"])
+        if k in ("swamp_croc", "lavacroc"):
+            base_c = "#2D6A4F" if k == "swamp_croc" else "#591A1A"
+            out_c = "#1B4332" if k == "swamp_croc" else "#FF6B35"
+            sp_c = "#7AE582" if k == "swamp_croc" else "#FF9F1C"
+            c_b = "#FF8FA3" if flash else ("#E63946" if warn else base_c)
+            draw_oval(surf, hx - 52 * sc, hy - 20 * sc, hx + 56 * sc, hy + 18 * sc, fill=c_b, outline=out_c, width=ow)
+            draw_poly(surf, [(hx - 82 * sc, hy - 6 * sc), (hx - 40 * sc, hy - 22 * sc), (hx - 40 * sc, hy + 12 * sc)], fill=c_b, outline=out_c, width=ow)
+            for sx in (-20, 0, 20):
+                draw_poly(surf, [(hx + (sx - 6) * sc, hy - 18 * sc), (hx + sx * sc, hy - 30 * sc), (hx + (sx + 6) * sc, hy - 18 * sc)], fill=sp_c)
+            draw_oval(surf, hx - 58 * sc, hy - 16 * sc, hx - 48 * sc, hy - 7 * sc, fill="#FFD166")
+        elif k == "magma_golem":
+            c_b = "#FF8FA3" if flash else ("#E63946" if warn else "#3D2626")
+            draw_rect(surf, hx - 34 * sc, hy - 10 * sc, 24 * sc, 56 * sc, fill=c_b, outline="#FF6B35", width=ow)
+            draw_rect(surf, hx + 10 * sc, hy - 10 * sc, 24 * sc, 56 * sc, fill=c_b, outline="#FF6B35", width=ow)
+            draw_oval(surf, hx - 46 * sc, hy - 44 * sc, hx + 46 * sc, hy + 20 * sc, fill=c_b, outline="#FF6B35", width=ow)
+            draw_oval(surf, hx - 26 * sc, hy - 68 * sc, hx + 22 * sc, hy - 26 * sc, fill="#291818", outline="#FF9F1C", width=ow)
+            draw_oval(surf, hx - 16 * sc, hy - 54 * sc, hx - 4 * sc, hy - 44 * sc, fill="#FFD166")
+            draw_line_seg(surf, hx - 20 * sc, hy - 18 * sc, hx + 16 * sc, hy + 4 * sc, 3 * sc, "#FF6B35")
+        elif k == "gorilla":
+            c_b = "#FF8FA3" if flash else ("#E63946" if warn else "#343A40")
+            draw_rect(surf, hx - 34 * sc, hy - 8 * sc, 22 * sc, 52 * sc, fill=c_b, outline="#1B1B1E", width=ow)
+            draw_rect(surf, hx + 10 * sc, hy - 8 * sc, 22 * sc, 52 * sc, fill=c_b, outline="#1B1B1E", width=ow)
+            draw_oval(surf, hx - 48 * sc, hy - 44 * sc, hx + 46 * sc, hy + 18 * sc, fill=c_b, outline="#1B1B1E", width=ow)
+            draw_oval(surf, hx - 12 * sc, hy - 38 * sc, hx + 34 * sc, hy + 4 * sc, fill="#ADB5BD")
+            draw_oval(surf, hx - 54 * sc, hy - 66 * sc, hx - 10 * sc, hy - 26 * sc, fill=c_b, outline="#1B1B1E", width=ow)
+            draw_oval(surf, hx - 44 * sc, hy - 52 * sc, hx - 34 * sc, hy - 43 * sc, fill="#FF9F1C")
+        else:
+            c_b = "#FF8FA3" if flash else ("#E63946" if warn else "#5C3D24")
+            draw_rect(surf, hx - 34 * sc, hy - 10 * sc, 22 * sc, 54 * sc, fill=c_b, outline="#2B1B12", width=ow)
+            draw_rect(surf, hx + 12 * sc, hy - 10 * sc, 22 * sc, 54 * sc, fill=c_b, outline="#2B1B12", width=ow)
+            draw_oval(surf, hx - 48 * sc, hy - 42 * sc, hx + 48 * sc, hy + 18 * sc, fill=c_b, outline="#2B1B12", width=ow)
+            draw_oval(surf, hx - 66 * sc, hy - 34 * sc, hx - 14 * sc, hy + 16 * sc, fill="#3E2723", outline="#2B1B12", width=ow)
+            draw_arc_shape(surf, hx - 74 * sc, hy - 54 * sc, hx - 32 * sc, hy - 16 * sc, 160, 140, outline="#FFFCE6", width=max(2, 5 * sc), stroke_only=True)
+            draw_oval(surf, hx - 52 * sc, hy - 20 * sc, hx - 42 * sc, hy - 10 * sc, fill="#FFD166")
+        if warn:
+            draw_text(surf, hx - 12 * sc, hy - 62 * sc, "РЫВОК!", max(12, int(15 * sc)), "#FF4D6D")
     else:
         hx = boss["x"] * W
         pounce = math.sin((0.78 - boss["x"]) / 0.64 * math.pi) * 26 * sc if boss["state"] == "charge" else 0.0
         hy = ground_y - 28 * sc - pounce
         warn = (boss["state"] == "warn")
-        fur_col = "#FF8FA3" if flash else ("#E63946" if warn else "#E5E5E5")
-        dark_col = "#FFB3C1" if flash else ("#A81D2B" if warn else "#B8B8C2")
-        spot_col = "#495057"
+        if k == "jaguar":
+            fur_col = "#FF8FA3" if flash else ("#E63946" if warn else "#2B2D42")
+            dark_col = "#FFB3C1" if flash else ("#A81D2B" if warn else "#1A1B26")
+            spot_col = "#7B2CBF"
+        elif k == "steppe_wolf":
+            fur_col = "#FF8FA3" if flash else ("#E63946" if warn else "#8D99AE")
+            dark_col = "#FFB3C1" if flash else ("#A81D2B" if warn else "#5C677D")
+            spot_col = "#6C757D"
+        else:
+            fur_col = "#FF8FA3" if flash else ("#E63946" if warn else "#E5E5E5")
+            dark_col = "#FFB3C1" if flash else ("#A81D2B" if warn else "#B8B8C2")
+            spot_col = "#495057"
 
         draw_oval(surf, hx - 54 * sc, ground_y - 6 * sc, hx + 54 * sc, ground_y + 10 * sc, fill=LEVELS[cur_level]["shadow_color"])
         tw = math.sin(boss["phase"] * 2) * 10 * sc
@@ -3315,6 +4326,10 @@ def draw_boss(surf, W, horizon_y, ground_y, sc):
         draw_oval(surf, hx - 58 * sc, hy - 22 * sc, hx - 54 * sc, hy - 18 * sc, fill="#111111")
         if warn:
             draw_text(surf, hx - 14 * sc, hy - 48 * sc, "ПРЫЖОК!", max(12, int(15 * sc)), "#FF4D6D")
+    if boss["state"] == "duck_warn":
+        bx_w = boss["x"] * W
+        by_w = (boss["y"] * horizon_y - 36 * sc) if boss["mode"] == "air" else (ground_y - 86 * sc)
+        draw_text(surf, bx_w - 16 * sc, by_w, "ПРИГНИСЬ! ▼", max(13, int(16 * sc)), "#FF9F1C")
 
 
 def draw_boss_projectiles(surf, sc):
@@ -3370,6 +4385,10 @@ def draw_boss_projectiles(surf, sc):
                 [(x + ca * 17 * sc, y + sa * 17 * sc), (x - ca * 12 * sc + px, y - sa * 12 * sc + py), (x - ca * 16 * sc, y - sa * 16 * sc), (x - ca * 12 * sc - px, y - sa * 12 * sc - py)],
                 fill="#4CC9F0", outline="#FFFFFF", width=1.6,
             )
+        elif pk == "high_sweep":
+            draw_arc_shape(surf, x - 34 * sc, y - 22 * sc, x + 28 * sc, y + 22 * sc, 95, 170, fill="#FF4D6D", outline="#FFD166", width=max(2, 2.8 * sc))
+            draw_line_seg(surf, x - 20 * sc, y, x + 36 * sc, y, max(2, 3.2 * sc), "#FFF3B0")
+            draw_text(surf, x, y - 24 * sc, "▼", max(10, int(12 * sc)), "#FFD166")
         elif pk == "horn_rock":
             r = 14 * sc
             draw_poly(
@@ -3496,8 +4515,9 @@ def draw_elephant(surf, cx, ground_y, phase, sc, p=None, show_label=False, facin
     mount_cy = ground_y - 80 * esc
 
     jy = p["jump_y"]
-    bob = 0 if jy > 0 else math.sin(phase * 2) * 6 * esc
-    y = mount_cy + bob - jy * sc
+    is_crouched = (p.get("crouch_timer", 0.0) > 0.0 and jy <= 4)
+    bob = 0 if (jy > 0 or is_crouched) else math.sin(phase * 2) * 6 * esc
+    y = mount_cy + bob - jy * sc + (26 * esc if is_crouched else 0.0)
     ow = max(1.5, 2.5 * esc)
 
     shadow_scale = max(0.4, 1.0 - jy * 0.004)
@@ -3512,6 +4532,30 @@ def draw_elephant(surf, cx, ground_y, phase, sc, p=None, show_label=False, facin
         dark_c = "#D97706"
         ear_c = "#FFB703"
         line_c = "#92400E"
+    elif animal == "hippo":
+        body_c = "#E76F51" if hurt else "#7D6B91"
+        head_c = "#E76F51" if hurt else "#8E7AA3"
+        dark_c = "#B54830" if hurt else "#5B4B6B"
+        ear_c = "#6D597A"
+        line_c = "#2B1E2E"
+    elif animal == "rhino":
+        body_c = "#E76F51" if hurt else "#78828E"
+        head_c = "#E76F51" if hurt else "#858F9C"
+        dark_c = "#B54830" if hurt else "#495057"
+        ear_c = "#5C677D"
+        line_c = "#212529"
+    elif animal == "titanoboa":
+        body_c = "#E76F51" if hurt else "#2D6A4F"
+        head_c = "#E76F51" if hurt else "#40916C"
+        dark_c = "#B54830" if hurt else "#1B4332"
+        ear_c = "#7AE582"
+        line_c = "#0F291E"
+    elif animal == "caldera_lizard":
+        body_c = "#E76F51" if hurt else "#5C2626"
+        head_c = "#E76F51" if hurt else "#73302A"
+        dark_c = "#B54830" if hurt else "#3D1818"
+        ear_c = "#FF6B35"
+        line_c = "#260E0E"
     elif animal == "mammoth":
         body_c = "#E76F51" if hurt else "#6B4423"
         head_c = "#E76F51" if hurt else "#7D522D"
@@ -3531,67 +4575,112 @@ def draw_elephant(surf, cx, ground_y, phase, sc, p=None, show_label=False, facin
         ear_c = "#877E75"
         line_c = "#4A4238"
 
-    draw_leg(surf, cx - 46 * de, y + 20 * esc, phase + math.pi, dark_c, esc, jy, d)
-    draw_leg(surf, cx + 40 * de, y + 20 * esc, phase + 0.7, dark_c, esc, jy, d)
-
-    tail_wave = math.sin(phase * 2) * 7 * esc
-    tx, ty = cx - 104 * de, y + 8 * esc + tail_wave
-    draw_smooth_line(surf, [(cx - 72 * de, y - 6 * esc), (cx - 90 * de, y + 4 * esc), (tx, ty)], max(2, 5 * esc), line_c)
-    draw_oval(surf, tx - 6 * esc, ty - 4 * esc, tx + 4 * esc, ty + 6 * esc, fill=dark_c)
-
-    draw_oval(surf, cx - 80 * de, y - 48 * esc, cx + 74 * de, y + 42 * esc, fill=body_c, outline=line_c, width=ow)
-
-    if animal == "mammoth":
-        for fx_off in (-55, -30, -5, 20, 42):
-            draw_poly(surf, [(cx + (fx_off - 14) * de, y + 26 * esc), (cx + fx_off * de, y + 48 * esc), (cx + (fx_off + 14) * de, y + 26 * esc)], fill=dark_c)
-
     ar = p["armor_lvl"]
-    if animal == "indian" and ar == 0:
-        draw_arc_shape(surf, cx - 56 * de, y - 46 * esc, cx + 44 * de, y + 18 * esc, 12, 156, fill="#D62828", outline="#FFD166", width=max(1.5, 2.2 * esc))
-
-    if ar > 0:
-        a_col = "#A8DADC" if ar == 1 else ("#FFD166" if ar == 2 else "#FF4D6D")
-        draw_arc_shape(surf, cx - 58 * de, y - 46 * esc, cx + 48 * de, y + 24 * esc, 10, 160, fill=a_col, outline=line_c, width=ow)
-
-    draw_rider(surf, cx - 6 * de, y - 46 * esc, sc, p, d)
-
-    f_back = draw_leg(surf, cx - 50 * de, y + 22 * esc, phase, body_c, esc, jy, d)
-    f_front = draw_leg(surf, cx + 36 * de, y + 22 * esc, phase + math.pi + 0.7, body_c, esc, jy, d)
-
-    draw_oval(surf, cx + 36 * de, y - 60 * esc, cx + 110 * de, y + 10 * esc, fill=head_c, outline=line_c, width=ow)
-    if animal == "mammoth":
-        draw_oval(surf, cx + 42 * de, y - 74 * esc, cx + 96 * de, y - 34 * esc, fill=head_c, outline=line_c, width=ow)
-    elif animal == "indian":
-        draw_oval(surf, cx + 48 * de, y - 66 * esc, cx + 94 * de, y - 38 * esc, fill=head_c, outline=line_c, width=ow)
-
-    tusk_col = "#FFD700" if ar >= 3 else "#FFFCE6"
-    if animal == "mammoth":
-        tusk_pts = [
-            (cx + 92 * de, y - 6 * esc), (cx + 132 * de, y + 6 * esc),
-            (cx + 162 * de, y - 16 * esc), (cx + 158 * de, y - 46 * esc),
-            (cx + 148 * de, y - 18 * esc), (cx + 124 * de, y - 4 * esc),
-            (cx + 90 * de, y - 14 * esc),
-        ]
-        draw_poly(surf, tusk_pts, fill=tusk_col, outline="#8C826B", width=max(1, 1.8 * esc))
-    elif animal == "indian":
-        draw_poly(surf, [(cx + 94 * de, y - 5 * esc), (cx + 120 * de, y - 4 * esc), (cx + 112 * de, y + 4 * esc), (cx + 92 * de, y + 3 * esc)], fill=tusk_col, outline="#8C826B", width=max(1, 1.3 * esc))
+    if animal == "titanoboa":
+        wv = math.sin(phase * 2.4) * 10 * esc
+        draw_smooth_line(surf, [(cx - 106 * de, y + 48 * esc - wv), (cx - 64 * de, y + 36 * esc + wv), (cx - 16 * de, y + 46 * esc - wv), (cx + 38 * de, y + 38 * esc), (cx + 68 * de, y - 6 * esc)], max(10, 30 * esc), dark_c)
+        draw_smooth_line(surf, [(cx - 98 * de, y + 46 * esc - wv), (cx - 56 * de, y + 32 * esc + wv), (cx - 8 * de, y + 42 * esc - wv), (cx + 42 * de, y + 34 * esc), (cx + 68 * de, y - 10 * esc)], max(8, 22 * esc), body_c)
+        for sx in (-66, -34, -2, 26):
+            draw_oval(surf, cx + sx * de - 8 * esc, y + 24 * esc, cx + sx * de + 8 * esc, y + 36 * esc, fill="#D8F3DC" if ar < 3 else "#FFD700")
+        draw_oval(surf, cx - 54 * de, y - 40 * esc, cx + 52 * de, y + 36 * esc, fill=body_c, outline=line_c, width=ow)
+        if ar > 0:
+            a_col = "#A8DADC" if ar == 1 else ("#FFD166" if ar == 2 else "#FF4D6D")
+            draw_arc_shape(surf, cx - 56 * de, y - 42 * esc, cx + 48 * de, y + 20 * esc, 10, 160, fill=a_col, outline=line_c, width=ow)
+        draw_rider(surf, cx - 6 * de, y - 46 * esc, sc, p, d)
+        draw_oval(surf, cx + 40 * de, y - 48 * esc, cx + 114 * de, y - 4 * esc, fill=head_c, outline=line_c, width=ow)
+        draw_line_seg(surf, cx + 110 * de, y - 22 * esc, cx + 132 * de, y - 26 * esc, max(1.5, 2.5 * esc), "#FF4D6D")
+        draw_line_seg(surf, cx + 132 * de, y - 26 * esc, cx + 140 * de, y - 32 * esc, max(1.2, 2 * esc), "#FF4D6D")
+        draw_line_seg(surf, cx + 132 * de, y - 26 * esc, cx + 140 * de, y - 20 * esc, max(1.2, 2 * esc), "#FF4D6D")
+        draw_oval(surf, cx + 82 * de, y - 38 * esc, cx + 94 * de, y - 26 * esc, fill="#FFD60A", outline=line_c)
+        draw_oval(surf, cx + 87 * de, y - 36 * esc, cx + 90 * de, y - 28 * esc, fill="#000000")
+        f_back = (cx - 46 * de, ground_y)
+        f_front = (cx + 36 * de, ground_y)
     else:
-        draw_poly(surf, [(cx + 94 * de, y - 6 * esc), (cx + 138 * de, y - 8 * esc), (cx + 124 * de, y + 6 * esc), (cx + 92 * de, y + 5 * esc)], fill=tusk_col, outline="#8C826B", width=max(1, 1.5 * esc))
+        draw_leg(surf, cx - 46 * de, y + 20 * esc, phase + math.pi, dark_c, esc, jy, d)
+        draw_leg(surf, cx + 40 * de, y + 20 * esc, phase + 0.7, dark_c, esc, jy, d)
 
-    tb = math.sin(phase * 2) * 5 * esc
-    trunk_pts = [(cx + 100 * de, y - 18 * esc), (cx + 124 * de, y - 8 * esc + tb), (cx + 146 * de, y - 24 * esc + tb * 1.3), (cx + 156 * de, y - 48 * esc + tb * 1.6)]
-    draw_smooth_line(surf, trunk_pts, 21 * esc, line_c)
-    draw_smooth_line(surf, trunk_pts, 16 * esc, head_c)
+        tail_wave = math.sin(phase * 2) * 7 * esc
+        tx, ty = cx - 104 * de, y + 8 * esc + tail_wave
+        if animal == "caldera_lizard":
+            draw_poly(surf, [(cx - 64 * de, y - 14 * esc), (cx - 122 * de, y + 10 * esc + tail_wave), (cx - 64 * de, y + 22 * esc)], fill=dark_c, outline=line_c, width=ow)
+        else:
+            draw_smooth_line(surf, [(cx - 72 * de, y - 6 * esc), (cx - 90 * de, y + 4 * esc), (tx, ty)], max(2, 5 * esc), line_c)
+            draw_oval(surf, tx - 6 * esc, ty - 4 * esc, tx + 4 * esc, ty + 6 * esc, fill=dark_c)
 
-    ear_flap = math.sin(phase * 2) * 5 * esc
-    if animal == "african":
-        draw_oval(surf, cx + (14 * esc - ear_flap) * d, y - 60 * esc, cx + 70 * de, y + 12 * esc, fill=ear_c, outline=line_c, width=ow)
-    else:
-        draw_oval(surf, cx + (30 * esc - ear_flap * 0.5) * d, y - 48 * esc, cx + 62 * de, y - 2 * esc, fill=ear_c, outline=line_c, width=ow)
+        draw_oval(surf, cx - 80 * de, y - 48 * esc, cx + 74 * de, y + 42 * esc, fill=body_c, outline=line_c, width=ow)
 
-    draw_oval(surf, cx + 80 * de, y - 36 * esc, cx + 92 * de, y - 24 * esc, fill="#FFFFFF", outline=line_c, width=max(1, 1.5 * esc))
-    draw_oval(surf, cx + 85 * de, y - 33 * esc, cx + 91 * de, y - 27 * esc, fill="#000000")
-    draw_arc_shape(surf, cx + 80 * de, y - 18 * esc, cx + 102 * de, y - 2 * esc, 200, 130, outline=line_c, width=max(1.5, 2 * esc), stroke_only=True)
+        if animal == "mammoth":
+            for fx_off in (-55, -30, -5, 20, 42):
+                draw_poly(surf, [(cx + (fx_off - 14) * de, y + 26 * esc), (cx + fx_off * de, y + 48 * esc), (cx + (fx_off + 14) * de, y + 26 * esc)], fill=dark_c)
+        elif animal == "caldera_lizard":
+            for sx_off in (-52, -26, 0, 26):
+                draw_poly(surf, [(cx + (sx_off - 10) * de, y - 42 * esc), (cx + sx_off * de, y - 66 * esc), (cx + (sx_off + 10) * de, y - 42 * esc)], fill="#FF9F1C", outline=line_c, width=1.4)
+
+        if animal == "indian" and ar == 0:
+            draw_arc_shape(surf, cx - 56 * de, y - 46 * esc, cx + 44 * de, y + 18 * esc, 12, 156, fill="#D62828", outline="#FFD166", width=max(1.5, 2.2 * esc))
+
+        if ar > 0:
+            a_col = "#A8DADC" if ar == 1 else ("#FFD166" if ar == 2 else "#FF4D6D")
+            draw_arc_shape(surf, cx - 58 * de, y - 46 * esc, cx + 48 * de, y + 24 * esc, 10, 160, fill=a_col, outline=line_c, width=ow)
+
+        draw_rider(surf, cx - 6 * de, y - 46 * esc, sc, p, d)
+
+        f_back = draw_leg(surf, cx - 50 * de, y + 22 * esc, phase, body_c, esc, jy, d)
+        f_front = draw_leg(surf, cx + 36 * de, y + 22 * esc, phase + math.pi + 0.7, body_c, esc, jy, d)
+
+        draw_oval(surf, cx + 36 * de, y - 60 * esc, cx + 110 * de, y + 10 * esc, fill=head_c, outline=line_c, width=ow)
+        if animal == "mammoth":
+            draw_oval(surf, cx + 42 * de, y - 74 * esc, cx + 96 * de, y - 34 * esc, fill=head_c, outline=line_c, width=ow)
+        elif animal == "indian":
+            draw_oval(surf, cx + 48 * de, y - 66 * esc, cx + 94 * de, y - 38 * esc, fill=head_c, outline=line_c, width=ow)
+
+        tusk_col = "#FFD700" if ar >= 3 else "#FFFCE6"
+        if animal == "caldera_lizard":
+            draw_poly(surf, [(cx + 80 * de, y - 44 * esc), (cx + 136 * de, y - 22 * esc), (cx + 128 * de, y + 4 * esc), (cx + 76 * de, y + 2 * esc)], fill=head_c, outline=line_c, width=ow)
+            draw_poly(surf, [(cx + 50 * de, y - 48 * esc), (cx + 34 * de, y - 74 * esc), (cx + 66 * de, y - 52 * esc)], fill="#FF9F1C", outline=line_c)
+            draw_poly(surf, [(cx + 102 * de, y - 4 * esc), (cx + 108 * de, y - 16 * esc), (cx + 114 * de, y - 4 * esc)], fill="#FFFCE6")
+        elif animal == "hippo":
+            draw_oval(surf, cx + 68 * de, y - 42 * esc, cx + 132 * de, y + 6 * esc, fill=head_c, outline=line_c, width=ow)
+            draw_oval(surf, cx + 112 * de, y - 30 * esc, cx + 122 * de, y - 20 * esc, fill=dark_c)
+            draw_poly(surf, [(cx + 96 * de, y - 8 * esc), (cx + 102 * de, y - 22 * esc), (cx + 108 * de, y - 8 * esc)], fill=tusk_col, outline=line_c)
+            draw_poly(surf, [(cx + 114 * de, y - 6 * esc), (cx + 119 * de, y - 18 * esc), (cx + 124 * de, y - 6 * esc)], fill=tusk_col, outline=line_c)
+        elif animal == "rhino":
+            draw_poly(surf, [(cx + 96 * de, y - 30 * esc), (cx + 132 * de, y - 66 * esc), (cx + 116 * de, y - 18 * esc)], fill=tusk_col, outline=line_c, width=ow)
+            draw_poly(surf, [(cx + 80 * de, y - 38 * esc), (cx + 96 * de, y - 58 * esc), (cx + 96 * de, y - 32 * esc)], fill=tusk_col, outline=line_c, width=max(1, 1.4 * esc))
+        elif animal == "mammoth":
+            tusk_pts = [
+                (cx + 92 * de, y - 6 * esc), (cx + 132 * de, y + 6 * esc),
+                (cx + 162 * de, y - 16 * esc), (cx + 158 * de, y - 46 * esc),
+                (cx + 148 * de, y - 18 * esc), (cx + 124 * de, y - 4 * esc),
+                (cx + 90 * de, y - 14 * esc),
+            ]
+            draw_poly(surf, tusk_pts, fill=tusk_col, outline="#8C826B", width=max(1, 1.8 * esc))
+        elif animal == "indian":
+            draw_poly(surf, [(cx + 94 * de, y - 5 * esc), (cx + 120 * de, y - 4 * esc), (cx + 112 * de, y + 4 * esc), (cx + 92 * de, y + 3 * esc)], fill=tusk_col, outline="#8C826B", width=max(1, 1.3 * esc))
+        else:
+            draw_poly(surf, [(cx + 94 * de, y - 6 * esc), (cx + 138 * de, y - 8 * esc), (cx + 124 * de, y + 6 * esc), (cx + 92 * de, y + 5 * esc)], fill=tusk_col, outline="#8C826B", width=max(1, 1.5 * esc))
+
+        if animal not in ("hippo", "rhino", "caldera_lizard"):
+            tb = math.sin(phase * 2) * 5 * esc
+            trunk_pts = [(cx + 100 * de, y - 18 * esc), (cx + 124 * de, y - 8 * esc + tb), (cx + 146 * de, y - 24 * esc + tb * 1.3), (cx + 156 * de, y - 48 * esc + tb * 1.6)]
+            draw_smooth_line(surf, trunk_pts, 21 * esc, line_c)
+            draw_smooth_line(surf, trunk_pts, 16 * esc, head_c)
+
+        ear_flap = math.sin(phase * 2) * 5 * esc
+        if animal == "african":
+            draw_oval(surf, cx + (14 * esc - ear_flap) * d, y - 60 * esc, cx + 70 * de, y + 12 * esc, fill=ear_c, outline=line_c, width=ow)
+        elif animal == "hippo":
+            draw_oval(surf, cx + 44 * de, y - 68 * esc, cx + 58 * de, y - 50 * esc, fill=ear_c, outline=line_c, width=ow)
+        elif animal == "rhino":
+            draw_poly(surf, [(cx + 48 * de, y - 52 * esc), (cx + 56 * de, y - 72 * esc), (cx + 66 * de, y - 52 * esc)], fill=ear_c, outline=line_c, width=ow)
+        elif animal != "caldera_lizard":
+            draw_oval(surf, cx + (30 * esc - ear_flap * 0.5) * d, y - 48 * esc, cx + 62 * de, y - 2 * esc, fill=ear_c, outline=line_c, width=ow)
+
+        eye_bg = "#FFD60A" if animal == "caldera_lizard" else "#FFFFFF"
+        draw_oval(surf, cx + 80 * de, y - 36 * esc, cx + 92 * de, y - 24 * esc, fill=eye_bg, outline=line_c, width=max(1, 1.5 * esc))
+        draw_oval(surf, cx + 85 * de, y - 33 * esc, cx + 91 * de, y - 27 * esc, fill="#000000")
+        if animal != "caldera_lizard":
+            draw_arc_shape(surf, cx + 80 * de, y - 18 * esc, cx + 102 * de, y - 2 * esc, 200, 130, outline=line_c, width=max(1.5, 2 * esc), stroke_only=True)
 
     aa = p["ability_active"]
     sh_t = p["shield_timer"]
@@ -3599,9 +4688,20 @@ def draw_elephant(surf, cx, ground_y, phase, sc, p=None, show_label=False, facin
         draw_dashed_oval(surf, cx - 102 * esc, y - 76 * esc, cx + 126 * esc, y + 66 * esc, "#FFD166", width=max(2, 2.5 * sc))
         draw_text(surf, cx, y - 84 * esc, f"СПРЯТАН {aa:.1f}с", max(10, int(12 * sc)), "#FFD166")
 
-    if sh_t > 0.0 or (aa > 0.0 and animal == "african"):
-        sh_col = "#F4A261" if (aa > 0.0 and animal == "african" and sh_t <= 0.0) else "#4CC9F0"
+    if sh_t > 0.0 or (aa > 0.0 and animal in ("african", "hippo", "rhino", "titanoboa", "caldera_lizard")):
+        if sh_t > 0.0:
+            sh_col = "#4CC9F0"
+        elif animal in ("hippo", "titanoboa"):
+            sh_col = "#7AE582"
+        elif animal in ("rhino", "caldera_lizard"):
+            sh_col = "#FF6B35"
+        else:
+            sh_col = "#F4A261"
         draw_oval(surf, cx - 105 * esc, y - 80 * esc, cx + 132 * esc, y + 72 * esc, outline=sh_col, width=max(2.5, 3.2 * sc))
+
+    if p.get("block_shield") and not is_down:
+        draw_dashed_oval(surf, cx - 98 * esc, y - 74 * esc, cx + 124 * esc, y + 64 * esc, "#00F5D4", width=max(2.2, 3.0 * sc), segments=16)
+        draw_text(surf, cx + 82 * esc, y - 78 * esc, "ЩИТ 1x", max(8.5, int(9.5 * sc)), "#00F5D4")
 
     if p.get("pet") and not is_down:
         px_p = cx - 38 * de
@@ -3616,6 +4716,13 @@ def draw_elephant(surf, cx, ground_y, phase, sc, p=None, show_label=False, facin
         lbl_txt = f"{p['name']}{tm_tag} ({p['down_timer']:.0f}с)" if (is_down and room_mode != "duel") else (f"{p['name']}{tm_tag}" if not is_down else f"{p['name']} ✖")
         lbl_col = "#FF6B6B" if is_down else ("#7AE582" if p["id"] == local_pid else "#FFD166")
         draw_text(surf, cx - 4 * de, y - 102 * esc, lbl_txt, max(10, int(11 * sc)), lbl_col)
+
+    if p.get("chat_timer", 0.0) > 0.0 and p.get("chat_text"):
+        em_txt = p["chat_text"]
+        bw_em = max(58 * sc, (len(em_txt) * 8 + 18) * sc)
+        ey_b = y - 126 * esc
+        draw_rounded_rect(surf, cx - bw_em / 2, ey_b - 12 * sc, cx + bw_em / 2, ey_b + 12 * sc, 8 * sc, fill="#FFF8E7", outline="#241812", width=1.6)
+        draw_text(surf, cx, ey_b, em_txt, max(10, int(11.5 * sc)), "#241812")
 
     if net_mode != "client" and not menu_open and not (net_mode == "solo" and (paused or shop_open)) and not game_over and jy == 0 and random.random() < 0.35:
         fx, fy = random.choice([f_back, f_front])
@@ -3772,7 +4879,7 @@ def draw_start_menu(surf, W, H, sc):
     ui_boxes["solo"] = (bx1, s_y1, bx2, s_y2)
     draw_rounded_rect(surf, bx1, s_y1, bx2, s_y2, 14 * sc, fill="#2A9D8F", outline="#FFFFFF", width=2)
     draw_text(surf, W / 2, s_y1 + bh * 0.36, "1. ОДИНОЧНАЯ ИГРА", max(13.5, int(15.5 * sc)), "#FFFFFF")
-    draw_text(surf, W / 2, s_y1 + bh * 0.72, "3 карты • Boss Rush • Прокачка", max(9, int(10 * sc)), "#E0FBFC")
+    draw_text(surf, W / 2, s_y1 + bh * 0.72, "7 карт • Boss Rush • Прокачка", max(9, int(10 * sc)), "#E0FBFC")
 
     l_y1, l_y2 = s_y2 + gap, s_y2 + gap + bh
     ui_boxes["lan"] = (bx1, l_y1, bx2, l_y2)
@@ -3781,30 +4888,169 @@ def draw_start_menu(surf, W, H, sc):
     draw_text(surf, W / 2, l_y1 + bh * 0.72, "Кооператив и Дуэль • До 4 игроков", max(9, int(10 * sc)), "#A8DADC")
 
     p_y1, p_y2 = l_y2 + gap, y2 - 14 * sc
-    ui_boxes["profile"] = (bx1, p_y1, bx2, p_y2)
+    gap_bot = 8 * sc
+    half_w = (bw - gap_bot) / 2
+    p_box = (bx1, p_y1, bx1 + half_w, p_y2)
+    c_box = (bx1 + half_w + gap_bot, p_y1, bx2, p_y2)
+    ui_boxes["profile"] = p_box
+    ui_boxes["controls"] = c_box
     cur_sk = next((s["name"] for s in SKINS if s["id"] == progress_data["equipped_skin"]), "Обычный")
-    draw_rounded_rect(surf, bx1, p_y1, bx2, p_y2, 12 * sc, fill="#3D2B1F", outline="#C77DFF", width=1.8)
-    draw_text(surf, W / 2, (p_y1 + p_y2) / 2, f"3. РЕКОРДЫ, СКИНЫ ({cur_sk}) И ДОСТИЖЕНИЯ", max(10, int(11.5 * sc)), "#E0AAFF")
+    draw_rounded_rect(surf, p_box[0], p_box[1], p_box[2], p_box[3], 12 * sc, fill="#3D2B1F", outline="#C77DFF", width=1.8)
+    draw_text(surf, (p_box[0] + p_box[2]) / 2, p_y1 + (p_y2 - p_y1) * 0.34, "3. ПРОФИЛЬ И СКИНЫ", max(9.5, int(10.5 * sc)), "#E0AAFF")
+    draw_text(surf, (p_box[0] + p_box[2]) / 2, p_y1 + (p_y2 - p_y1) * 0.72, f"Скин: {cur_sk}", max(8, int(9 * sc)), "#D8C3A5")
+
+    cur_lay_n = CTRL_LAYOUT_INFO.get(progress_data.get("control_layout", "classic"), ("Снизу", ""))[0]
+    draw_rounded_rect(surf, c_box[0], c_box[1], c_box[2], c_box[3], 12 * sc, fill="#1B3B36", outline="#7AE582", width=1.8)
+    draw_text(surf, (c_box[0] + c_box[2]) / 2, p_y1 + (p_y2 - p_y1) * 0.34, "4. УПРАВЛЕНИЕ (ТЕЛЕФОН)", max(9.5, int(10.5 * sc)), "#7AE582")
+    draw_text(surf, (c_box[0] + c_box[2]) / 2, p_y1 + (p_y2 - p_y1) * 0.72, cur_lay_n, max(8, int(9 * sc)), "#FFF8E7")
+
+
+def draw_controls_menu(surf, W, H, sc):
+    pw = min(W - 18 * sc, 620 * sc)
+    ph = min(H - 22 * sc, 395 * sc)
+    x1, y1 = W / 2 - pw / 2, H / 2 - ph / 2
+    x2, y2 = W / 2 + pw / 2, H / 2 + ph / 2
+
+    draw_rounded_rect(surf, x1, y1, x2, y2, 18 * sc, fill="#241812", outline="#7AE582", width=2.8)
+    _draw_back_btn(surf, x1, y1, sc)
+    draw_text(surf, W / 2 + 24 * sc, y1 + 28 * sc, "УПРАВЛЕНИЕ НА ТЕЛЕФОНЕ", max(14, int(18 * sc)), "#7AE582")
+    draw_text(surf, W / 2, y1 + 52 * sc, "Выберите схему кнопок, свайпы или настройте вручную", max(9.5, int(10.5 * sc)), "#D8C3A5")
+
+    cur_lay = progress_data.get("control_layout", "classic")
+    cur_sz = progress_data.get("btn_scale", "normal")
+    gap = 6 * sc
+    cw = (pw - 24 * sc - gap * 4) / 5
+    cy1, cy2 = y1 + 66 * sc, y1 + 206 * sc
+    for idx, cl in enumerate(CTRL_LAYOUTS):
+        cx1 = x1 + 12 * sc + idx * (cw + gap)
+        cx2 = cx1 + cw
+        ui_boxes[f"ctrl_lay_{cl}"] = (cx1, cy1, cx2, cy2)
+        sel = (cur_lay == cl)
+        title, desc = CTRL_LAYOUT_INFO[cl]
+        draw_rounded_rect(surf, cx1, cy1, cx2, cy2, 10 * sc, fill="#1E3A2F" if sel else "#2B1E16", outline="#FFD166" if sel else "#543D2E", width=2.2 if sel else 1.3)
+        draw_text(surf, (cx1 + cx2) / 2, cy1 + 16 * sc, f"{idx + 1}.{title}", max(8, int(9 * sc)), "#FFD166" if sel else "#FFF8E7")
+        draw_text(surf, (cx1 + cx2) / 2, cy1 + 34 * sc, desc, max(7.2, int(7.8 * sc)), "#D8C3A5")
+
+        mx1, my1, mx2, my2 = cx1 + 8 * sc, cy1 + 48 * sc, cx2 - 8 * sc, cy2 - 24 * sc
+        draw_rounded_rect(surf, mx1, my1, mx2, my2, 6 * sc, fill="#16100C", outline="#4A3528", width=1.2)
+        bh_s = 10 * sc
+        if cl == "classic":
+            draw_rect(surf, mx1 + 5 * sc, my2 - bh_s - 4 * sc, (mx2 - mx1 - 10 * sc) * 0.40, bh_s, fill="#2A9D8F")
+            draw_rect(surf, mx1 + 5 * sc + (mx2 - mx1 - 10 * sc) * 0.44, my2 - bh_s - 4 * sc, (mx2 - mx1 - 10 * sc) * 0.56, bh_s, fill="#7B2CBF")
+        elif cl == "split":
+            draw_rect(surf, mx1 + 4 * sc, my2 - bh_s - 4 * sc, (mx2 - mx1) * 0.34, bh_s, fill="#2A9D8F")
+            draw_rect(surf, mx2 - 4 * sc - (mx2 - mx1) * 0.38, my2 - bh_s - 4 * sc, (mx2 - mx1) * 0.38, bh_s, fill="#7B2CBF")
+        elif cl == "mirror":
+            draw_rect(surf, mx1 + 5 * sc, my2 - bh_s - 4 * sc, (mx2 - mx1 - 10 * sc) * 0.56, bh_s, fill="#7B2CBF")
+            draw_rect(surf, mx1 + 5 * sc + (mx2 - mx1 - 10 * sc) * 0.60, my2 - bh_s - 4 * sc, (mx2 - mx1 - 10 * sc) * 0.40, bh_s, fill="#2A9D8F")
+        elif cl == "swipe":
+            draw_text(surf, (mx1 + mx2) / 2, (my1 + my2) / 2, "↕", max(16, int(20 * sc)), "#4CC9F0")
+        else:
+            draw_oval(surf, mx1 + 8 * sc, my1 + 10 * sc, mx1 + 22 * sc, my1 + 24 * sc, fill="#2A9D8F")
+            draw_oval(surf, mx2 - 22 * sc, my2 - 24 * sc, mx2 - 8 * sc, my2 - 10 * sc, fill="#E76F51")
+
+        draw_text(surf, (cx1 + cx2) / 2, cy2 - 11 * sc, "ВЫБРАНО" if sel else "ВЫБРАТЬ", max(7.8, int(8.6 * sc)), "#7AE582" if sel else "#FFD166")
+
+    draw_text(surf, W / 2, cy2 + 16 * sc, "Размер экранных кнопок:", max(9.5, int(10.5 * sc)), "#4CC9F0")
+    sy1, sy2 = cy2 + 28 * sc, cy2 + 62 * sc
+    sw3 = (pw - 28 * sc - gap * 2) / 3
+    for idx, (sk_id, sk_lbl, _) in enumerate(CTRL_SCALES):
+        sx1 = x1 + 14 * sc + idx * (sw3 + gap)
+        sx2 = sx1 + sw3
+        ui_boxes[f"ctrl_sz_{sk_id}"] = (sx1, sy1, sx2, sy2)
+        sel = (cur_sz == sk_id)
+        draw_rounded_rect(surf, sx1, sy1, sx2, sy2, 9 * sc, fill="#1D3557" if sel else "#2B1E16", outline="#4CC9F0" if sel else "#543D2E", width=2.0 if sel else 1.2)
+        draw_text(surf, (sx1 + sx2) / 2, (sy1 + sy2) / 2, sk_lbl.upper(), max(9.5, int(11 * sc)), "#FFFFFF" if sel else "#D8C3A5")
+
+    ry1, ry2 = sy2 + 12 * sc, y2 - 14 * sc
+    b_w3 = (pw - 28 * sc - gap * 2) / 3
+    ab_box = (x1 + 14 * sc, ry1, x1 + 14 * sc + b_w3, ry2)
+    fb_box = (ab_box[2] + gap, ry1, ab_box[2] + gap + b_w3, ry2)
+    ed_box = (fb_box[2] + gap, ry1, x2 - 14 * sc, ry2)
+    ui_boxes["ctrl_auto"] = ab_box
+    ui_boxes["ctrl_fire"] = fb_box
+    ui_boxes["open_editor"] = ed_box
+
+    draw_rounded_rect(surf, ab_box[0], ab_box[1], ab_box[2], ab_box[3], 10 * sc, fill="#78350F" if auto_fire else "#2B1E16", outline="#FFD166" if auto_fire else "#8C6D1F", width=1.6)
+    draw_text(surf, (ab_box[0] + ab_box[2]) / 2, (ry1 + ry2) / 2, f"АВТО: {'ВКЛ' if auto_fire else 'ВЫКЛ'}", max(9.5, int(10.5 * sc)), "#FFD166" if auto_fire else "#FFF8E7")
+
+    sf = bool(progress_data.get("show_fire_btn", False))
+    draw_rounded_rect(surf, fb_box[0], fb_box[1], fb_box[2], fb_box[3], 10 * sc, fill="#7B241C" if sf else "#2B1E16", outline="#FF6B35" if sf else "#8C6D1F", width=1.6)
+    draw_text(surf, (fb_box[0] + fb_box[2]) / 2, (ry1 + ry2) / 2, f"КН. ОГОНЬ: {'ВКЛ' if sf else 'ВЫКЛ'}", max(9, int(10 * sc)), "#FF9F1C" if sf else "#FFF8E7")
+
+    draw_rounded_rect(surf, ed_box[0], ed_box[1], ed_box[2], ed_box[3], 10 * sc, fill="#2A9D8F", outline="#FFFFFF", width=1.6)
+    draw_text(surf, (ed_box[0] + ed_box[2]) / 2, (ry1 + ry2) / 2, "ДВИГАТЬ КНОПКИ", max(9, int(10 * sc)), "#FFFFFF")
+
+
+def draw_ctrl_editor(surf, W, H, sc):
+    draw_rounded_rect(surf, 12 * sc, 10 * sc, W - 12 * sc, 54 * sc, 12 * sc, fill="#241812", outline="#7AE582", width=2)
+    draw_text(surf, W * 0.25, 32 * sc, "ПЕРЕТАЩИТЕ КНОПКИ ПАЛЬЦЕМ", max(10, int(12 * sc)), "#FFD166")
+
+    btn_y1, btn_y2 = 16 * sc, 48 * sc
+    sf = bool(progress_data.get("show_fire_btn", False))
+    f_box = (W - 310 * sc, btn_y1, W - 196 * sc, btn_y2)
+    r_box = (W - 190 * sc, btn_y1, W - 108 * sc, btn_y2)
+    d_box = (W - 102 * sc, btn_y1, W - 20 * sc, btn_y2)
+    ui_boxes["ed_fire"] = f_box
+    ui_boxes["ed_reset"] = r_box
+    ui_boxes["ed_done"] = d_box
+
+    draw_rounded_rect(surf, f_box[0], f_box[1], f_box[2], f_box[3], 8 * sc, fill="#7B241C" if sf else "#3D2B1F", outline="#FF6B35")
+    draw_text(surf, (f_box[0] + f_box[2]) / 2, 32 * sc, f"ОГОНЬ:{'ВКЛ' if sf else 'ВЫКЛ'}", max(9, int(10 * sc)), "#FFF8E7")
+    draw_rounded_rect(surf, r_box[0], r_box[1], r_box[2], r_box[3], 8 * sc, fill="#3D2B1F", outline="#4CC9F0")
+    draw_text(surf, (r_box[0] + r_box[2]) / 2, 32 * sc, "СБРОС", max(9.5, int(10.5 * sc)), "#4CC9F0")
+    draw_rounded_rect(surf, d_box[0], d_box[1], d_box[2], d_box[3], 8 * sc, fill="#2A9D8F", outline="#FFFFFF")
+    draw_text(surf, (d_box[0] + d_box[2]) / 2, 32 * sc, "ГОТОВО", max(9.5, int(10.5 * sc)), "#FFFFFF")
+
+    bs_m = CTRL_SCALE_MAP.get(progress_data.get("btn_scale", "normal"), 1.0)
+    bw_e = 84 * sc * bs_m
+    bh_e = 48 * sc * bs_m
+    cb = progress_data.get("custom_btns", DEFAULT_CUSTOM_BTNS)
+    labels = [
+        ("jump", "ПРЫЖОК", "#2A9D8F"),
+        ("crouch", "ПРИСЕСТЬ", "#6C462F"),
+        ("switch", "ОРУЖИЕ", "#3D2B1F"),
+        ("reload", "ЗАРЯД", "#2B1E16"),
+        ("shield", "ЩИТ 1x", "#0077B6"),
+        ("ability", "УМЕНИЕ", "#7B2CBF"),
+    ]
+    if sf:
+        labels.append(("fire", "ОГОНЬ", "#9B2226"))
+    for bk, lbl, fill_c in labels:
+        nx, ny = cb.get(bk, DEFAULT_CUSTOM_BTNS[bk])
+        cx_b = max(bw_e / 2 + 8 * sc, min(W - bw_e / 2 - 8 * sc, nx * W))
+        cy_b = max(62 * sc + bh_e / 2, min(H - bh_e / 2 - 8 * sc, ny * H))
+        box = (cx_b - bw_e / 2, cy_b - bh_e / 2, cx_b + bw_e / 2, cy_b + bh_e / 2)
+        ui_boxes[f"drag_{bk}"] = box
+        is_dr = (_drag_btn_key == bk)
+        draw_rounded_rect(surf, box[0], box[1], box[2], box[3], 12 * sc, fill=fill_c, outline="#FFD166" if is_dr else "#FFFFFF", width=2.4 if is_dr else 1.5)
+        draw_text(surf, cx_b, cy_b, lbl, max(9.5, int(11 * sc)), "#FFFFFF")
 
 
 def draw_profile(surf, W, H, sc):
-    pw = min(W - 22 * sc, 570 * sc)
-    ph = min(H - 28 * sc, 375 * sc)
+    pw = min(W - 22 * sc, 590 * sc)
+    ph = min(H - 24 * sc, 385 * sc)
     x1, y1 = W / 2 - pw / 2, H / 2 - ph / 2
     x2, y2 = W / 2 + pw / 2, H / 2 + ph / 2
 
     draw_rounded_rect(surf, x1, y1, x2, y2, 18 * sc, fill="#241812", outline="#C77DFF", width=2.8)
     _draw_back_btn(surf, x1, y1, sc)
-    draw_text(surf, W / 2 + 24 * sc, y1 + 28 * sc, "РЕКОРДЫ И СКИНЫ", max(15, int(18 * sc)), "#E0AAFF")
+    draw_text(surf, W / 2 - 20 * sc, y1 + 28 * sc, "ПРОФИЛЬ И СКИНЫ", max(15, int(18 * sc)), "#E0AAFF")
 
     d = progress_data
+    nb = (x2 - 196 * sc, y1 + 12 * sc, x2 - 14 * sc, y1 + 42 * sc)
+    ui_boxes["edit_nick"] = nb
+    draw_rounded_rect(surf, nb[0], nb[1], nb[2], nb[3], 8 * sc, fill="#1D3557", outline="#4CC9F0", width=1.5)
+    draw_text(surf, (nb[0] + nb[2]) / 2, (nb[1] + nb[3]) / 2, f"Ник: {d.get('player_name', 'Игрок')} [✎]", max(9.5, int(10.5 * sc)), "#FFFFFF")
+
     bs = d["best_scores"]
     stat_txt = (
-        f"Саванна: {bs['savanna']}  |  Зима: {bs['winter']}  |  Горы: {bs['mountains']}  |  "
-        f"Boss Rush: {bs['boss_rush']}  |  Птиц: {d['total_birds']}  |  Боссов: {d['bosses_killed']}  |  Дуэлей: {d['duel_wins']}"
+        f"Сав:{bs['savanna']} Зим:{bs['winter']} Гор:{bs['mountains']} Бол:{bs.get('swamp',0)} "
+        f"Степ:{bs.get('steppe',0)} Дж:{bs.get('jungle',0)} Вулк:{bs.get('volcano',0)} "
+        f"| B:{d['bosses_killed']} Д:{d['duel_wins']}"
     )
     draw_rounded_rect(surf, x1 + 14 * sc, y1 + 48 * sc, x2 - 14 * sc, y1 + 76 * sc, 8 * sc, fill="#2B1E16", outline="#543D2E", width=1.3)
-    draw_text(surf, W / 2, y1 + 62 * sc, stat_txt, max(8.5, int(9.2 * sc)), "#FFD166")
+    draw_text(surf, W / 2, y1 + 62 * sc, stat_txt, max(8, int(9 * sc)), "#FFD166")
 
     draw_text(surf, W / 2, y1 + 92 * sc, "ВЫБЕРИТЕ СКИН НАЕЗДНИКА И СЛОНА", max(10, int(11 * sc)), "#4CC9F0")
     gap = 8 * sc
@@ -3839,6 +5085,59 @@ def draw_profile(surf, W, H, sc):
         draw_rounded_rect(surf, ax1, ach_y, ax2, y2 - 14 * sc, 7 * sc, fill="#1E5128" if done else "#2B1E16", outline="#7AE582" if done else "#543D2E", width=1.4)
         draw_text(surf, (ax1 + ax2) / 2, ach_y + 18 * sc, f"[{'OK' if done else '...'}] {ach['name']}", max(8, int(8.8 * sc)), "#7AE582" if done else "#D8C3A5")
         draw_text(surf, (ax1 + ax2) / 2, ach_y + 38 * sc, ach["desc"], max(7.5, int(8.2 * sc)), "#FFF8E7" if done else "#7A6A58")
+
+
+def draw_edit_nick(surf, W, H, sc):
+    pw = min(W - 22 * sc, 540 * sc)
+    ph = min(H - 26 * sc, 360 * sc)
+    x1, y1 = W / 2 - pw / 2, H / 2 - ph / 2
+    x2, y2 = W / 2 + pw / 2, H / 2 + ph / 2
+
+    draw_rounded_rect(surf, x1, y1, x2, y2, 18 * sc, fill="#241812", outline="#4CC9F0", width=2.8)
+    _draw_back_btn(surf, x1, y1, sc)
+    draw_text(surf, W / 2 + 24 * sc, y1 + 28 * sc, "ВВЕДИТЕ НИКНЕЙМ", max(15, int(18 * sc)), "#4CC9F0")
+
+    nb = (x1 + 24 * sc, y1 + 52 * sc, x2 - 24 * sc, y1 + 88 * sc)
+    draw_rounded_rect(surf, nb[0], nb[1], nb[2], nb[3], 9 * sc, fill="#1A120D", outline="#FFD166", width=1.8)
+    cur_n = progress_data.get("player_name", "Игрок")
+    draw_text(surf, W / 2, (nb[1] + nb[3]) / 2, cur_n if cur_n else "...", max(14, int(16 * sc)), "#FFFFFF")
+
+    # Готовые ники в 1 нажатие
+    presets = ["ЛЕВ", "СЛОН", "ТИГР", "ПРО", "БОСС"]
+    pg = 6 * sc
+    prw = (pw - 48 * sc - pg * 4) / 5
+    py_p = y1 + 96 * sc
+    for i, pr_name in enumerate(presets):
+        px1 = x1 + 24 * sc + i * (prw + pg)
+        box = (px1, py_p, px1 + prw, py_p + 26 * sc)
+        ui_boxes[f"nick_pre_{i}"] = box
+        draw_rounded_rect(surf, box[0], box[1], box[2], box[3], 7 * sc, fill="#1D3557", outline="#4CC9F0", width=1.2)
+        draw_text(surf, (box[0] + box[2]) / 2, (box[1] + box[3]) / 2, pr_name, max(9.5, int(10.5 * sc)), "#FFD166")
+
+    # Экранная клавиатура (буквы + цифры + пробел/удалить)
+    rows = [
+        list("АБВГДЕЖЗИКЛМ"),
+        list("НОПРСТУФХЧШЯ"),
+        list("1234567890") + ["_", "⌫"],
+    ]
+    ky0 = py_p + 34 * sc
+    kh = 34 * sc
+    for r_i, row in enumerate(rows):
+        kg = 4 * sc
+        kw = (pw - 48 * sc - kg * (len(row) - 1)) / len(row)
+        for c_i, ch in enumerate(row):
+            kx1 = x1 + 24 * sc + c_i * (kw + kg)
+            ky1 = ky0 + r_i * (kh + 5 * sc)
+            kx2, ky2 = kx1 + kw, ky1 + kh
+            bkey = "nick_del" if ch == "⌫" else f"nick_ch_{ch}"
+            ui_boxes[bkey] = (kx1, ky1, kx2, ky2)
+            draw_rounded_rect(surf, kx1, ky1, kx2, ky2, 6 * sc, fill="#3D2B1F", outline="#8C6D1F", width=1.2)
+            draw_text(surf, (kx1 + kx2) / 2, (ky1 + ky2) / 2, ch, max(10, int(11.5 * sc)), "#FFF8E7")
+
+    okb = (x1 + 60 * sc, y2 - 48 * sc, x2 - 60 * sc, y2 - 14 * sc)
+    ui_boxes["nick_ok"] = okb
+    draw_rounded_rect(surf, okb[0], okb[1], okb[2], okb[3], 10 * sc, fill="#2A9D8F", outline="#FFFFFF", width=1.8)
+    draw_text(surf, W / 2, (okb[1] + okb[3]) / 2, "СОХРАНИТЬ [Enter]", max(12, int(14 * sc)), "#FFFFFF")
 
 
 def draw_lan_menu(surf, W, H, sc):
@@ -3920,23 +5219,35 @@ def draw_lan_host_lobby(surf, W, H, sc):
     draw_rounded_rect(surf, pin_box[0], pin_box[1], pin_box[2], pin_box[3], 10 * sc, fill="#1E5128" if pin_required else "#3D2B1F", outline="#7AE582" if pin_required else "#8C6D1F", width=1.6)
     draw_text(surf, (pin_box[0] + pin_box[2]) / 2, y1 + 69 * sc, pin_txt, max(10, int(11.5 * sc)), "#FFFFFF")
 
-    draw_text(surf, W / 2, y1 + 101 * sc, "Выберите карту:", max(10, int(11 * sc)), "#D8C3A5")
-    gap = 8 * sc
-    cw = (pw - 40 * sc - gap * 2) / 3
-    ly1, ly2 = y1 + 112 * sc, y1 + 144 * sc
+    draw_text(surf, W / 2, y1 + 98 * sc, "Карта, сложность и модификатор:", max(9.5, int(10.5 * sc)), "#D8C3A5")
+    gap = 4 * sc
+    n_lvls = len(LEVEL_ORDER)
+    cw = (pw - 36 * sc - gap * (n_lvls - 1)) / n_lvls
+    ly1, ly2 = y1 + 108 * sc, y1 + 136 * sc
     for idx, lid in enumerate(LEVEL_ORDER):
-        cx1 = x1 + 20 * sc + idx * (cw + gap)
+        cx1 = x1 + 18 * sc + idx * (cw + gap)
         cx2 = cx1 + cw
         ui_boxes[f"lvl_{lid}"] = (cx1, ly1, cx2, ly2)
         is_sel = (cur_level == lid)
-        draw_rounded_rect(surf, cx1, ly1, cx2, ly2, 9 * sc, fill=LEVELS[lid]["card_bg"], outline="#FFD166" if is_sel else "#543D2E", width=2.4 if is_sel else 1.4)
-        draw_text(surf, (cx1 + cx2) / 2, (ly1 + ly2) / 2, f"{idx + 1}. {LEVELS[lid]['title']}", max(10, int(11 * sc)), "#FFD166" if is_sel else "#FFF8E7")
+        draw_rounded_rect(surf, cx1, ly1, cx2, ly2, 7 * sc, fill=LEVELS[lid]["card_bg"], outline="#FFD166" if is_sel else "#543D2E", width=2.0 if is_sel else 1.2)
+        draw_text(surf, (cx1 + cx2) / 2, (ly1 + ly2) / 2, f"{idx + 1}.{LEVELS[lid]['title'][:4]}", max(7.5, int(8.5 * sc)), "#FFD166" if is_sel else "#FFF8E7")
 
-    draw_rounded_rect(surf, x1 + 20 * sc, ly2 + 10 * sc, x2 - 20 * sc, y2 - 62 * sc, 10 * sc, fill="#2B1E16", outline="#543D2E", width=1.4)
+    my1, my2 = ly2 + 6 * sc, ly2 + 28 * sc
+    hw = (pw - 48 * sc) / 2
+    df_box = (x1 + 20 * sc, my1, x1 + 20 * sc + hw, my2)
+    md_box = (x1 + 28 * sc + hw, my1, x2 - 20 * sc, my2)
+    ui_boxes["cycle_diff"] = df_box
+    ui_boxes["cycle_mod"] = md_box
+    draw_rounded_rect(surf, df_box[0], df_box[1], df_box[2], df_box[3], 6 * sc, fill="#3D2B1F", outline="#FF9F1C", width=1.2)
+    draw_text(surf, (df_box[0] + df_box[2]) / 2, (my1 + my2) / 2, f"Сложн: {DIFFS[difficulty]['name']}", max(8.5, int(9.5 * sc)), "#FFD166")
+    draw_rounded_rect(surf, md_box[0], md_box[1], md_box[2], md_box[3], 6 * sc, fill="#1D3557", outline="#4CC9F0", width=1.2)
+    draw_text(surf, (md_box[0] + md_box[2]) / 2, (my1 + my2) / 2, f"Мод: {MOD_NAMES[round_mod]}", max(8.5, int(9.5 * sc)), "#4CC9F0")
+
+    draw_rounded_rect(surf, x1 + 20 * sc, my2 + 6 * sc, x2 - 20 * sc, y2 - 58 * sc, 10 * sc, fill="#2B1E16", outline="#543D2E", width=1.4)
     with net_lock:
         plist = list(players)
     for idx, pl in enumerate(plist[:4]):
-        py = ly2 + 27 * sc + idx * 24 * sc
+        py = my2 + 21 * sc + idx * 21 * sc
         role_txt = " (Хост)" if pl["is_host"] else ""
         draw_text(surf, x1 + 32 * sc, py, f"{idx + 1}. {pl['name']}{role_txt}", max(10, int(11 * sc)), pl["scarf"], anchor="w")
         if is_duel:
@@ -4112,6 +5423,15 @@ def draw_menu(surf, W, H, sc):
     if screen_mode == "profile":
         draw_profile(surf, W, H, sc)
         return
+    if screen_mode == "controls":
+        draw_controls_menu(surf, W, H, sc)
+        return
+    if screen_mode == "ctrl_editor":
+        draw_ctrl_editor(surf, W, H, sc)
+        return
+    if screen_mode == "edit_nick":
+        draw_edit_nick(surf, W, H, sc)
+        return
     if screen_mode == "lan_menu":
         draw_lan_menu(surf, W, H, sc)
         return
@@ -4131,8 +5451,8 @@ def draw_menu(surf, W, H, sc):
         draw_lan_client_lobby(surf, W, H, sc)
         return
 
-    pw = min(W - 30 * sc, 560 * sc)
-    ph = min(H - 50 * sc, 350 * sc)
+    pw = min(W - 14 * sc, 640 * sc)
+    ph = min(H - 18 * sc, 420 * sc)
     x1, y1 = W / 2 - pw / 2, H / 2 - ph / 2
     x2, y2 = W / 2 + pw / 2, H / 2 + ph / 2
 
@@ -4145,63 +5465,122 @@ def draw_menu(surf, W, H, sc):
         draw_rounded_rect(surf, rbox[0], rbox[1], rbox[2], rbox[3], 8 * sc, fill="#D97706", outline="#FFF3B0", width=1.6)
         draw_text(surf, (rbox[0] + rbox[2]) / 2, (rbox[1] + rbox[3]) / 2, "В ИГРУ", max(10, int(11 * sc)), "#FFFFFF")
 
-    f_title = max(16, int(20 * sc))
-    f_sub = max(10, int(12 * sc))
-    f_card_t = max(13, int(15 * sc))
-    f_card_s = max(9, int(10 * sc))
-    f_btn = max(10, int(11 * sc))
+    f_title = max(14, int(18 * sc))
+    f_sub = max(9, int(10.5 * sc))
+    f_card_t = max(10.5, int(12 * sc))
+    f_card_s = max(8, int(9 * sc))
+    f_btn = max(8.5, int(9.5 * sc))
 
-    draw_text(surf, W / 2 + 24 * sc, y1 + 30 * sc, "ВЫБЕРИТЕ УРОВЕНЬ", f_title, "#FFD166")
-    draw_text(surf, W / 2, y1 + 54 * sc, "Нажмите карточку или клавиши 1, 2, 3", f_sub, "#D8C3A5")
+    draw_text(surf, W / 2 + 24 * sc, y1 + 26 * sc, "ВЫБЕРИТЕ УРОВЕНЬ", f_title, "#FFD166")
+    draw_text(surf, W / 2, y1 + 46 * sc, "Нажмите карточку или клавиши 1-7", f_sub, "#D8C3A5")
 
-    gap = 12 * sc
-    cw = (pw - 36 * sc - gap * 2) / 3
-    cy1 = y1 + 78 * sc
-    cy2 = y2 - 58 * sc
-    ch = cy2 - cy1
+    gap = 7 * sc
+    r1_top = y1 + 60 * sc
+    mod_top = y2 - 80 * sc
+    grid_h = mod_top - 6 * sc - r1_top
+    row_h = (grid_h - gap) / 2
+    rows = [LEVEL_ORDER[:4], LEVEL_ORDER[4:]]
 
-    for idx, lvl_id in enumerate(LEVEL_ORDER):
-        lvl = LEVELS[lvl_id]
-        cx1 = x1 + 18 * sc + idx * (cw + gap)
-        cx2 = cx1 + cw
-        menu_boxes[lvl_id] = (cx1, cy1, cx2, cy2)
+    for r_i, row_lvls in enumerate(rows):
+        cols = len(row_lvls)
+        cw = (pw - 24 * sc - gap * (cols - 1)) / cols
+        cy1 = r1_top + r_i * (row_h + gap)
+        cy2 = cy1 + row_h
+        for c_i, lvl_id in enumerate(row_lvls):
+            idx = LEVEL_ORDER.index(lvl_id)
+            lvl = LEVELS[lvl_id]
+            cx1 = x1 + 12 * sc + c_i * (cw + gap)
+            cx2 = cx1 + cw
+            menu_boxes[lvl_id] = (cx1, cy1, cx2, cy2)
 
-        is_cur = (cur_level == lvl_id and not boss_rush_mode)
-        draw_rounded_rect(surf, cx1, cy1, cx2, cy2, 14 * sc, fill=lvl["card_bg"], outline="#FFD166" if is_cur else lvl["card_accent"], width=2.6 if is_cur else 1.8)
-        draw_text(surf, (cx1 + cx2) / 2, cy1 + 20 * sc, f"{idx + 1}. {lvl['title'].upper()}", f_card_t, lvl["card_accent"])
+            is_cur = (cur_level == lvl_id and not boss_rush_mode)
+            draw_rounded_rect(surf, cx1, cy1, cx2, cy2, 11 * sc, fill=lvl["card_bg"], outline="#FFD166" if is_cur else lvl["card_accent"], width=2.4 if is_cur else 1.5)
+            draw_text(surf, (cx1 + cx2) / 2, cy1 + 15 * sc, f"{idx + 1}. {lvl['title'].upper()}", f_card_t, lvl["card_accent"])
 
-        icon_cx = (cx1 + cx2) / 2
-        icon_cy = cy1 + ch * 0.37
-        ms = sc * 0.32 * lvl["scale"]
-        col = "#6B4423" if lvl_id == "winter" else ("#A6A29E" if lvl_id == "mountains" else "#968D83")
-        draw_oval(surf, icon_cx - 46 * ms, icon_cy - 28 * ms, icon_cx + 34 * ms, icon_cy + 22 * ms, fill=col, outline="#241812", width=1.5)
-        draw_oval(surf, icon_cx + 16 * ms, icon_cy - 34 * ms, icon_cx + 56 * ms, icon_cy + 4 * ms, fill=col, outline="#241812", width=1.5)
-        draw_rect(surf, icon_cx - 34 * ms, icon_cy + 14 * ms, max(2.0, 16 * ms), max(2.0, 22 * ms), fill=col)
-        draw_rect(surf, icon_cx + 10 * ms, icon_cy + 14 * ms, max(2.0, 16 * ms), max(2.0, 22 * ms), fill=col)
-        if lvl_id == "winter":
-            draw_arc_shape(surf, icon_cx + 36 * ms, icon_cy - 22 * ms, icon_cx + 76 * ms, icon_cy + 8 * ms, 230, 130, outline="#FFFCE6", width=max(2, 4 * ms), stroke_only=True)
-        elif lvl_id == "mountains":
-            draw_arc_shape(surf, icon_cx - 30 * ms, icon_cy - 26 * ms, icon_cx + 20 * ms, icon_cy + 8 * ms, 10, 160, fill="#D62828", outline="#FFD166", width=1.2)
+            icon_cx = (cx1 + cx2) / 2
+            icon_cy = cy1 + row_h * 0.38
+            ms = sc * 0.22 * lvl["scale"]
+            col = "#6B4423" if lvl_id == "winter" else ("#A6A29E" if lvl_id == "mountains" else ("#7D6B91" if lvl_id == "swamp" else ("#78828E" if lvl_id == "steppe" else ("#2D6A4F" if lvl_id == "jungle" else ("#5C2626" if lvl_id == "volcano" else "#968D83")))))
+            if lvl_id == "jungle":
+                draw_smooth_line(surf, [(icon_cx - 32 * ms, icon_cy + 14 * ms), (icon_cx, icon_cy - 6 * ms), (icon_cx + 28 * ms, icon_cy + 6 * ms)], max(3, 14 * ms), col)
+                draw_oval(surf, icon_cx + 14 * ms, icon_cy - 18 * ms, icon_cx + 46 * ms, icon_cy + 4 * ms, fill="#40916C", outline="#0F291E")
+                draw_line_seg(surf, icon_cx + 44 * ms, icon_cy - 6 * ms, icon_cx + 58 * ms, icon_cy - 10 * ms, max(1.2, 2 * ms), "#FF4D6D")
+            else:
+                draw_oval(surf, icon_cx - 40 * ms, icon_cy - 22 * ms, icon_cx + 30 * ms, icon_cy + 18 * ms, fill=col, outline="#241812", width=1.3)
+                draw_rect(surf, icon_cx - 30 * ms, icon_cy + 10 * ms, max(2.0, 12 * ms), max(2.0, 16 * ms), fill=col)
+                draw_rect(surf, icon_cx + 10 * ms, icon_cy + 10 * ms, max(2.0, 12 * ms), max(2.0, 16 * ms), fill=col)
+                if lvl_id == "swamp":
+                    draw_oval(surf, icon_cx + 16 * ms, icon_cy - 26 * ms, icon_cx + 54 * ms, icon_cy + 6 * ms, fill=col, outline="#241812", width=1.3)
+                    draw_rect(surf, icon_cx + 34 * ms, icon_cy - 2 * ms, max(2.0, 5 * ms), max(2.0, 7 * ms), fill="#FFFCE6")
+                elif lvl_id == "steppe":
+                    draw_oval(surf, icon_cx + 16 * ms, icon_cy - 26 * ms, icon_cx + 52 * ms, icon_cy + 2 * ms, fill=col, outline="#241812", width=1.3)
+                    draw_poly(surf, [(icon_cx + 40 * ms, icon_cy - 16 * ms), (icon_cx + 62 * ms, icon_cy - 34 * ms), (icon_cx + 48 * ms, icon_cy - 4 * ms)], fill="#FFFCE6", outline="#241812", width=1.1)
+                elif lvl_id == "volcano":
+                    draw_oval(surf, icon_cx + 16 * ms, icon_cy - 24 * ms, icon_cx + 54 * ms, icon_cy + 4 * ms, fill=col, outline="#241812", width=1.3)
+                    draw_poly(surf, [(icon_cx - 12 * ms, icon_cy - 20 * ms), (icon_cx - 4 * ms, icon_cy - 36 * ms), (icon_cx + 4 * ms, icon_cy - 20 * ms)], fill="#FF9F1C")
+                else:
+                    draw_oval(surf, icon_cx + 16 * ms, icon_cy - 28 * ms, icon_cx + 50 * ms, icon_cy + 4 * ms, fill=col, outline="#241812", width=1.3)
+                    if lvl_id == "winter":
+                        draw_arc_shape(surf, icon_cx + 32 * ms, icon_cy - 20 * ms, icon_cx + 68 * ms, icon_cy + 6 * ms, 230, 130, outline="#FFFCE6", width=max(2, 3 * ms), stroke_only=True)
+                    elif lvl_id == "mountains":
+                        draw_arc_shape(surf, icon_cx - 26 * ms, icon_cy - 22 * ms, icon_cx + 16 * ms, icon_cy + 6 * ms, 10, 160, fill="#D62828", outline="#FFD166", width=1.1)
 
-        best_lvl = progress_data["best_scores"].get(lvl_id, 0)
-        draw_text(surf, (cx1 + cx2) / 2, cy1 + ch * 0.59, lvl["animal_name"], f_card_s, "#FFF8E7")
-        draw_text(surf, (cx1 + cx2) / 2, cy1 + ch * 0.69, f"Рекорд: {best_lvl} • {lvl['trait_label']}", max(8, int(9 * sc)), "#FFD166")
+            best_lvl = progress_data["best_scores"].get(lvl_id, 0)
+            draw_text(surf, (cx1 + cx2) / 2, cy1 + row_h * 0.62, f"{lvl['animal_name']} • Рек:{best_lvl}", f_card_s, "#FFF8E7")
+            draw_text(surf, (cx1 + cx2) / 2, cy1 + row_h * 0.76, lvl["trait_label"], max(7.5, int(8 * sc)), "#90E0EF")
 
-        bx1, by1 = cx1 + 14 * sc, cy2 - 34 * sc
-        bx2, by2 = cx2 - 14 * sc, cy2 - 8 * sc
-        draw_rounded_rect(surf, bx1, by1, bx2, by2, 8 * sc, fill="#2A9D8F", outline="#FFFFFF", width=1.2)
-        draw_text(surf, (bx1 + bx2) / 2, (by1 + by2) / 2, "ИГРАТЬ", f_btn, "#FFFFFF")
+            bx1, by1 = cx1 + 10 * sc, cy2 - 22 * sc
+            bx2, by2 = cx2 - 10 * sc, cy2 - 4 * sc
+            draw_rounded_rect(surf, bx1, by1, bx2, by2, 6 * sc, fill="#2A9D8F", outline="#FFFFFF", width=1.1)
+            draw_text(surf, (bx1 + bx2) / 2, (by1 + by2) / 2, "ИГРАТЬ", f_btn, "#FFFFFF")
 
-    br_box = (x1 + 18 * sc, y2 - 48 * sc, x2 - 18 * sc, y2 - 14 * sc)
+    my1, my2 = mod_top, mod_top + 28 * sc
+    hw = (pw - 32 * sc) / 2
+    df_box = (x1 + 12 * sc, my1, x1 + 12 * sc + hw, my2)
+    md_box = (x1 + 20 * sc + hw, my1, x2 - 12 * sc, my2)
+    ui_boxes["cycle_diff"] = df_box
+    ui_boxes["cycle_mod"] = md_box
+    draw_rounded_rect(surf, df_box[0], df_box[1], df_box[2], df_box[3], 8 * sc, fill="#3D2B1F", outline="#FF9F1C", width=1.5)
+    draw_text(surf, (df_box[0] + df_box[2]) / 2, (my1 + my2) / 2, f"СЛОЖНОСТЬ: {DIFFS[difficulty]['name']}", max(9.5, int(10.5 * sc)), "#FFD166")
+    draw_rounded_rect(surf, md_box[0], md_box[1], md_box[2], md_box[3], 8 * sc, fill="#1D3557", outline="#4CC9F0", width=1.5)
+    draw_text(surf, (md_box[0] + md_box[2]) / 2, (my1 + my2) / 2, f"МОДИФИКАТОР: {MOD_NAMES[round_mod]}", max(9.5, int(10.5 * sc)), "#4CC9F0")
+
+    br_box = (x1 + 12 * sc, my2 + 7 * sc, x2 - 12 * sc, y2 - 10 * sc)
     ui_boxes["boss_rush"] = br_box
     br_best = progress_data["best_scores"].get("boss_rush", 0)
     draw_rounded_rect(surf, br_box[0], br_box[1], br_box[2], br_box[3], 10 * sc, fill="#7B241C", outline="#FF6B6B", width=1.8)
-    draw_text(surf, W / 2, (br_box[1] + br_box[3]) / 2, f"4. BOSS RUSH — ВСЕ 9 БОССОВ ПОДРЯД ($25 старт • Рекорд: {br_best})", max(10, int(11 * sc)), "#FFD166")
+    draw_text(surf, W / 2, (br_box[1] + br_box[3]) / 2, f"8. BOSS RUSH — ВСЕ 21 БОСС ПОДРЯД ($25 старт • Рекорд: {br_best})", max(9.5, int(10.5 * sc)), "#FFD166")
+
+
+def draw_perk_modal(surf, W, H, sc):
+    global perk_boxes
+    perk_boxes = {}
+    pw = min(W - 22 * sc, 560 * sc)
+    ph = min(H - 40 * sc, 250 * sc)
+    x1, y1 = W / 2 - pw / 2, H / 2 - ph / 2
+    x2, y2 = W / 2 + pw / 2, H / 2 + ph / 2
+    draw_rounded_rect(surf, x1, y1, x2, y2, 16 * sc, fill="#241812", outline="#FFD700", width=2.8)
+    draw_text(surf, W / 2, y1 + 26 * sc, "БОСС ПОВЕРЖЕН! ВЫБЕРИ УСИЛЕНИЕ:", max(14, int(17 * sc)), "#FFD700")
+    draw_text(surf, W / 2, y1 + 48 * sc, "Нажмите карточку или клавиши 1, 2, 3", max(9.5, int(10.5 * sc)), "#D8C3A5")
+
+    gap = 10 * sc
+    cw = (pw - 30 * sc - gap * 2) / 3
+    cy1, cy2 = y1 + 66 * sc, y2 - 16 * sc
+    for idx, pk in enumerate(perk_choices[:3]):
+        cx1 = x1 + 15 * sc + idx * (cw + gap)
+        cx2 = cx1 + cw
+        perk_boxes[idx] = (cx1, cy1, cx2, cy2)
+        draw_rounded_rect(surf, cx1, cy1, cx2, cy2, 12 * sc, fill="#2F2118", outline=pk["col"], width=2.2)
+        draw_text(surf, (cx1 + cx2) / 2, cy1 + 24 * sc, f"[{idx + 1}] {pk['name'].upper()}", max(10.5, int(12 * sc)), pk["col"])
+        draw_text(surf, (cx1 + cx2) / 2, cy1 + (cy2 - cy1) * 0.56, pk["desc"], max(9, int(10 * sc)), "#FFF8E7")
+        draw_rounded_rect(surf, cx1 + 14 * sc, cy2 - 34 * sc, cx2 - 14 * sc, cy2 - 8 * sc, 7 * sc, fill="#2A9D8F", outline="#FFFFFF", width=1.2)
+        draw_text(surf, (cx1 + cx2) / 2, cy2 - 21 * sc, "ВЗЯТЬ", max(9.5, int(10.5 * sc)), "#FFFFFF")
 
 
 def draw_hud(surf, W, H, sc):
-    global pause_btn_box, shop_btn_box, menu_btn_box, jump_btn_box, switch_btn_box, reload_btn_box
-    global ability_btn_box, restart_btn_box, go_menu_btn_box, pause_menu_btn_box, sound_btn_box, music_btn_box
+    global pause_btn_box, shop_btn_box, menu_btn_box, jump_btn_box, crouch_btn_box, fire_btn_box, switch_btn_box, reload_btn_box
+    global ability_btn_box, block_shield_btn_box, restart_btn_box, go_menu_btn_box, pause_menu_btn_box, sound_btn_box, music_btn_box
+    global auto_btn_box, chat_btn_box, emote_boxes, perk_boxes
 
     if menu_open:
         draw_menu(surf, W, H, sc)
@@ -4236,6 +5615,14 @@ def draw_hud(surf, W, H, sc):
         draw_rounded_rect(surf, pad, sub_y, pad + hp_w, sub_y + 18 * sc, 6 * sc, fill="#78350F", outline="#FFD166", width=1.4)
         draw_text(surf, pad + hp_w / 2, sub_y + 9 * sc, f"x2 МОНЕТЫ: {p['x2_timer']:.1f}с", f_hint, "#FFD166")
         sub_y += 22 * sc
+    if p.get("rapid_timer", 0.0) > 0.0:
+        draw_rounded_rect(surf, pad, sub_y, pad + hp_w, sub_y + 18 * sc, 6 * sc, fill="#1D3557", outline="#4CC9F0", width=1.4)
+        draw_text(surf, pad + hp_w / 2, sub_y + 9 * sc, f"ШКВАЛ: {p['rapid_timer']:.1f}с", f_hint, "#4CC9F0")
+        sub_y += 22 * sc
+    if p.get("fire_timer", 0.0) > 0.0:
+        draw_rounded_rect(surf, pad, sub_y, pad + hp_w, sub_y + 18 * sc, 6 * sc, fill="#7C2D12", outline="#FF6B35", width=1.4)
+        draw_text(surf, pad + hp_w / 2, sub_y + 9 * sc, f"ОГОНЬ: {p['fire_timer']:.1f}с", f_hint, "#FFD166")
+        sub_y += 22 * sc
     if p.get("combo", 0) >= 3:
         cmult = 1 + min(3, p["combo"] // 3)
         draw_rounded_rect(surf, pad, sub_y, pad + hp_w, sub_y + 18 * sc, 6 * sc, fill="#581C87", outline="#E0AAFF", width=1.4)
@@ -4260,10 +5647,12 @@ def draw_hud(surf, W, H, sc):
     if room_mode == "duel" and net_mode != "solo":
         hp_a = sum(max(0, pl["hp"]) for pl in players if pl.get("team", 0) == 0)
         hp_b = sum(max(0, pl["hp"]) for pl in players if pl.get("team", 0) == 1)
-        pw_bar = min(W - 40 * sc, 236 * sc)
+        is_sd = (duel_round_time >= 45.0)
+        pw_bar = min(W - 40 * sc, 270 * sc)
         px_b1, py_b1 = W / 2 - pw_bar / 2, pad + top_h + 5 * sc
-        draw_rounded_rect(surf, px_b1, py_b1, px_b1 + pw_bar, py_b1 + 19 * sc, 6 * sc, fill=card_bg, outline="#FFD166", width=1.3)
-        draw_text(surf, W / 2, py_b1 + 9.5 * sc, f"ДУЭЛЬ {duel_score[0]}:{duel_score[1]} | А ({hp_a}) vs Б ({hp_b})", f_hint, "#FFD166")
+        draw_rounded_rect(surf, px_b1, py_b1, px_b1 + pw_bar, py_b1 + 19 * sc, 6 * sc, fill="#4A151B" if is_sd else card_bg, outline="#FF4D6D" if is_sd else "#FFD166", width=1.6 if is_sd else 1.3)
+        sd_tag = "ЯРОСТЬ x2!" if is_sd else f"{int(duel_round_time)}с"
+        draw_text(surf, W / 2, py_b1 + 9.5 * sc, f"ДУЭЛЬ {duel_score[0]}:{duel_score[1]} | А({hp_a}) vs Б({hp_b}) • {sd_tag}", f_hint, "#FF8FA3" if is_sd else "#FFD166")
     elif boss is not None:
         bw_bar = min(W - 40 * sc, 280 * sc)
         bx1, by1_b = W / 2 - bw_bar / 2, pad + top_h + 6 * sc
@@ -4303,6 +5692,29 @@ def draw_hud(surf, W, H, sc):
     draw_rounded_rect(surf, sb_x1, mb_y1, px2, mb_y2, 6 * sc, fill="#1D3557" if music_enabled else "#3D2B1F", outline="#4CC9F0" if music_enabled else "#8C6D1F", width=1.2)
     draw_text(surf, (sb_x1 + px2) / 2, (mb_y1 + mb_y2) / 2, "МУЗ ВКЛ" if music_enabled else "МУЗ ВЫКЛ", f_hint, "#FFF8E7")
 
+    ab_y1 = mb_y2 + 4 * sc
+    ab_y2 = ab_y1 + 20 * sc
+    auto_btn_box = (sb_x1, ab_y1, px2, ab_y2)
+    draw_rounded_rect(surf, sb_x1, ab_y1, px2, ab_y2, 6 * sc, fill="#78350F" if auto_fire else "#3D2B1F", outline="#FFD166" if auto_fire else "#8C6D1F", width=1.2)
+    draw_text(surf, (sb_x1 + px2) / 2, (ab_y1 + ab_y2) / 2, "АВТО ВКЛ" if auto_fire else "АВТО ВЫКЛ", f_hint, "#FFD166" if auto_fire else "#FFF8E7")
+
+    cb_y1 = ab_y2 + 4 * sc
+    cb_y2 = cb_y1 + 20 * sc
+    chat_btn_box = (sb_x1, cb_y1, px2, cb_y2)
+    draw_rounded_rect(surf, sb_x1, cb_y1, px2, cb_y2, 6 * sc, fill="#1D3557" if chat_menu_open else "#2B1E16", outline="#4CC9F0", width=1.2)
+    draw_text(surf, (sb_x1 + px2) / 2, (cb_y1 + cb_y2) / 2, "ЧАТ", f_hint, "#4CC9F0")
+
+    emote_boxes = {}
+    if chat_menu_open:
+        ew = 64 * sc
+        ex_cur = sb_x1 - 4 * sc
+        for em_txt in reversed(QUICK_EMOTES):
+            ex1_e = ex_cur - ew
+            emote_boxes[em_txt] = (ex1_e, cb_y1, ex_cur, cb_y2)
+            draw_rounded_rect(surf, ex1_e, cb_y1, ex_cur, cb_y2, 6 * sc, fill="#241812", outline="#FFD166", width=1.3)
+            draw_text(surf, (ex1_e + ex_cur) / 2, (cb_y1 + cb_y2) / 2, em_txt, f_hint, "#FFF8E7")
+            ex_cur = ex1_e - 4 * sc
+
     sw = 86 * sc
     sx2 = px1 - 6 * sc
     sx1 = sx2 - sw
@@ -4319,76 +5731,199 @@ def draw_hud(surf, W, H, sc):
     draw_text(surf, (mx_b1 + mx_b2) / 2, pad + top_h / 2 - 4 * sc, "МЕНЮ", f_btn, "#4CC9F0")
     draw_text(surf, (mx_b1 + mx_b2) / 2, pad + top_h - 8 * sc, LEVELS[cur_level]["title"], f_hint, "#D8C3A5")
 
-    # Нижняя панель управления
-    bh = 48 * sc
-    jh = 54 * sc
+    # Нижняя панель управления (адаптируется под выбранную раскладку и размер)
+    lay = progress_data.get("control_layout", "classic")
+    bs_m = CTRL_SCALE_MAP.get(progress_data.get("btn_scale", "normal"), 1.0)
+    bh = 46 * sc * bs_m
+    jh = 52 * sc * bs_m
     by2 = H - pad
     by1 = by2 - bh
     jy1 = by2 - jh
-    gap = 8 * sc
-    panel_w = min(W - pad * 2, 580 * sc)
-    start_x = W / 2 - panel_w / 2
-    avail_w = panel_w - gap * 3
-
-    jw = avail_w * 0.30
-    ww = avail_w * 0.21
-    rw = avail_w * 0.24
-    aw = avail_w * 0.25
-
+    gap = 6 * sc
     plvl = get_player_lvl(p)
-    jx1 = start_x
-    jx2 = jx1 + jw
-    jump_btn_box = (jx1, jy1, jx2, by2)
-    draw_rounded_rect(surf, jx1, jy1, jx2, by2, 14 * sc, fill="#2A9D8F" if p["jumps_left"] > 0 else "#1D6F65", outline=card_border, width=bw * 1.2)
-    j_txt = "ПРЫЖОК x2" if plvl["max_jumps"] == 2 else "ПРЫЖОК"
-    draw_text(surf, (jx1 + jx2) / 2, jy1 + jh * 0.38, j_txt, f_jump, "#FFFFFF")
-    draw_text(surf, (jx1 + jx2) / 2, jy1 + jh * 0.74, "[SPACE / W]", f_hint, "#E0FBFC")
-
     w_def = WEAPONS[p["cur_w"]]
     wp = p["weapons"][p["cur_w"]]
-    wx1 = jx2 + gap
-    wx2 = wx1 + ww
-    switch_btn_box = (wx1, by1, wx2, by2)
-    draw_rounded_rect(surf, wx1, by1, wx2, by2, 12 * sc, fill="#3D2B1F", outline="#4CC9F0", width=bw)
-    draw_text(surf, (wx1 + wx2) / 2, by1 + 16 * sc, w_def["short"], f_btn, "#4CC9F0")
-    draw_text(surf, (wx1 + wx2) / 2, by1 + 34 * sc, "[Q / 1-6]", f_hint, "#D8C3A5")
+    lvl = plvl
 
-    rx1 = wx2 + gap
-    rx2 = rx1 + rw
-    reload_btn_box = (rx1, by1, rx2, by2)
-    draw_rounded_rect(surf, rx1, by1, rx2, by2, 12 * sc, fill=card_bg, outline=card_border, width=bw)
+    if lay == "split":
+        split_s = min(bs_m, (W - pad * 4) / max(1.0, 490 * sc))
+        bh_sp = 46 * sc * split_s
+        jh_sp = 52 * sc * split_s
+        by1_s = by2 - bh_sp
+        jy1_s = by2 - jh_sp
+        jw_s = 82 * sc * split_s
+        cw_s = 82 * sc * split_s
+        ww_s = 60 * sc * split_s
+        rw_s = 66 * sc * split_s
+        sh_s = 64 * sc * split_s
+        aw_s = 74 * sc * split_s
+
+        jx1, jx2 = pad, pad + jw_s
+        cx_b1, cx_b2 = jx2 + gap, jx2 + gap + cw_s
+        ax2 = W - pad
+        ax1 = ax2 - aw_s
+        shx2 = ax1 - gap
+        shx1 = shx2 - sh_s
+        rx2 = shx1 - gap
+        rx1 = rx2 - rw_s
+        wx2 = rx1 - gap
+        wx1 = wx2 - ww_s
+        jump_btn_box = (jx1, jy1_s, jx2, by2)
+        crouch_btn_box = (cx_b1, jy1_s, cx_b2, by2)
+        switch_btn_box = (wx1, by1_s, wx2, by2)
+        reload_btn_box = (rx1, by1_s, rx2, by2)
+        block_shield_btn_box = (shx1, by1_s, shx2, by2)
+        ability_btn_box = (ax1, by1_s, ax2, by2)
+        j_y1, b_y1 = jy1_s, by1_s
+    elif lay == "swipe":
+        jump_btn_box = (0, 0, 0, 0)
+        crouch_btn_box = (0, 0, 0, 0)
+        pw_sw = min(W - pad * 2, 410 * sc * max(0.9, bs_m))
+        sx0 = W / 2 - pw_sw / 2
+        uw = (pw_sw - gap * 3) / 4
+        switch_btn_box = (sx0, by1, sx0 + uw, by2)
+        reload_btn_box = (sx0 + uw + gap, by1, sx0 + uw * 2 + gap, by2)
+        block_shield_btn_box = (sx0 + (uw + gap) * 2, by1, sx0 + (uw + gap) * 2 + uw, by2)
+        ability_btn_box = (sx0 + (uw + gap) * 3, by1, sx0 + pw_sw, by2)
+        j_y1, b_y1 = jy1, by1
+        draw_text(surf, W / 2, by1 - 12 * sc, "Свайп ↑ Прыжок • Свайп ↓ Присед", f_hint, "#D8C3A5")
+    elif lay == "custom":
+        bw_c = 84 * sc * bs_m
+        bh_c = 48 * sc * bs_m
+        cb_map = progress_data.get("custom_btns", DEFAULT_CUSTOM_BTNS)
+        def _cbox(k_c):
+            nx, ny = cb_map.get(k_c, DEFAULT_CUSTOM_BTNS[k_c])
+            cxb = max(bw_c / 2 + 6 * sc, min(W - bw_c / 2 - 6 * sc, nx * W))
+            cyb = max(62 * sc + bh_c / 2, min(H - bh_c / 2 - 6 * sc, ny * H))
+            return (cxb - bw_c / 2, cyb - bh_c / 2, cxb + bw_c / 2, cyb + bh_c / 2)
+        jump_btn_box = _cbox("jump")
+        crouch_btn_box = _cbox("crouch")
+        switch_btn_box = _cbox("switch")
+        reload_btn_box = _cbox("reload")
+        block_shield_btn_box = _cbox("shield")
+        ability_btn_box = _cbox("ability")
+        fire_btn_box = _cbox("fire") if progress_data.get("show_fire_btn") else (0, 0, 0, 0)
+        j_y1, b_y1 = jump_btn_box[1], ability_btn_box[1]
+    else:
+        panel_w = min(W - pad * 2, 660 * sc * max(0.9, bs_m))
+        start_x = W / 2 - panel_w / 2
+        avail_w = panel_w - gap * 5
+        widths = {
+            "jump": avail_w * 0.18,
+            "crouch": avail_w * 0.18,
+            "switch": avail_w * 0.15,
+            "reload": avail_w * 0.17,
+            "shield": avail_w * 0.16,
+            "ability": avail_w * 0.16,
+        }
+        order = ["ability", "shield", "reload", "switch", "crouch", "jump"] if lay == "mirror" else ["jump", "crouch", "switch", "reload", "shield", "ability"]
+        boxes_map = {}
+        cur_x = start_x
+        for key_b in order:
+            bw_k = widths[key_b]
+            top_y_b = jy1 if key_b in ("jump", "crouch") else by1
+            boxes_map[key_b] = (cur_x, top_y_b, cur_x + bw_k, by2)
+            cur_x += bw_k + gap
+        jump_btn_box = boxes_map["jump"]
+        crouch_btn_box = boxes_map["crouch"]
+        switch_btn_box = boxes_map["switch"]
+        reload_btn_box = boxes_map["reload"]
+        block_shield_btn_box = boxes_map["shield"]
+        ability_btn_box = boxes_map["ability"]
+        j_y1, b_y1 = jy1, by1
+
+    if lay != "custom":
+        if progress_data.get("show_fire_btn"):
+            fx2_b = W - pad
+            fx1_b = fx2_b - 86 * sc * bs_m
+            fy2_b = b_y1 - 8 * sc
+            fy1_b = fy2_b - 44 * sc * bs_m
+            fire_btn_box = (fx1_b, fy1_b, fx2_b, fy2_b)
+        else:
+            fire_btn_box = (0, 0, 0, 0)
+
+    if jump_btn_box[2] > jump_btn_box[0]:
+        jx1, jy_b1, jx2, jy_b2 = jump_btn_box
+        draw_rounded_rect(surf, jx1, jy_b1, jx2, jy_b2, 14 * sc, fill="#2A9D8F" if p["jumps_left"] > 0 else "#1D6F65", outline=card_border, width=bw * 1.2)
+        j_txt = "ПРЫЖОК x2" if plvl["max_jumps"] == 2 else "ПРЫЖОК"
+        draw_text(surf, (jx1 + jx2) / 2, jy_b1 + (jy_b2 - jy_b1) * 0.38, j_txt, max(10, int(12.5 * sc * min(1.15, bs_m))), "#FFFFFF")
+        draw_text(surf, (jx1 + jx2) / 2, jy_b1 + (jy_b2 - jy_b1) * 0.74, "[SPACE / W]", f_hint, "#E0FBFC")
+
+    if crouch_btn_box[2] > crouch_btn_box[0]:
+        cx_b1, cy_b1, cx_b2, cy_b2 = crouch_btn_box
+        cr_act = (p.get("crouch_timer", 0.0) > 0.0)
+        draw_rounded_rect(surf, cx_b1, cy_b1, cx_b2, cy_b2, 14 * sc, fill="#E76F51" if cr_act else "#6C462F", outline="#FFD166" if cr_act else card_border, width=bw * 1.2)
+        draw_text(surf, (cx_b1 + cx_b2) / 2, cy_b1 + (cy_b2 - cy_b1) * 0.38, "ПРИСЕЛ!" if cr_act else "ПРИСЕСТЬ", max(10, int(12.5 * sc * min(1.15, bs_m))), "#FFFFFF")
+        draw_text(surf, (cx_b1 + cx_b2) / 2, cy_b1 + (cy_b2 - cy_b1) * 0.74, "[S / ↓]", f_hint, "#FFF3B0")
+
+    wx1, wy_b1, wx2, wy_b2 = switch_btn_box
+    draw_rounded_rect(surf, wx1, wy_b1, wx2, wy_b2, 12 * sc, fill="#3D2B1F", outline="#4CC9F0", width=bw)
+    draw_text(surf, (wx1 + wx2) / 2, wy_b1 + (wy_b2 - wy_b1) * 0.34, w_def["short"], f_btn, "#4CC9F0")
+    draw_text(surf, (wx1 + wx2) / 2, wy_b1 + (wy_b2 - wy_b1) * 0.72, "[Q / 1-6]", f_hint, "#D8C3A5")
+
+    rx1, ry_b1, rx2, ry_b2 = reload_btn_box
+    rw_cur = rx2 - rx1
+    draw_rounded_rect(surf, rx1, ry_b1, rx2, ry_b2, 12 * sc, fill=card_bg, outline=card_border, width=bw)
     if p["reloading"]:
-        draw_text(surf, (rx1 + rx2) / 2, by1 + 14 * sc, "ЗАРЯД...", f_lbl, "#FFD166")
-        draw_rect(surf, rx1 + 10 * sc, by1 + 27 * sc, max(1.0, rw - 20 * sc), max(1.0, 10 * sc), fill="#4A3528")
-        draw_rect(surf, rx1 + 10 * sc, by1 + 27 * sc, (rw - 20 * sc) * p["reload_prog"], max(1.0, 10 * sc), fill="#FFD166")
+        draw_text(surf, (rx1 + rx2) / 2, ry_b1 + 14 * sc, "ЗАРЯД...", f_lbl, "#FFD166")
+        draw_rect(surf, rx1 + 10 * sc, ry_b1 + 27 * sc, max(1.0, rw_cur - 20 * sc), max(1.0, 10 * sc), fill="#4A3528")
+        draw_rect(surf, rx1 + 10 * sc, ry_b1 + 27 * sc, (rw_cur - 20 * sc) * p["reload_prog"], max(1.0, 10 * sc), fill="#FFD166")
     elif wp["cd_left"] > 0.0 and w_def["cooldown"] > 0.0:
         cd_ratio = max(0.0, min(1.0, 1.0 - wp["cd_left"] / w_def["cooldown"]))
-        draw_text(surf, (rx1 + rx2) / 2, by1 + 14 * sc, f"КД {wp['cd_left']:.1f}с", f_lbl, "#FFD166")
-        draw_rect(surf, rx1 + 10 * sc, by1 + 27 * sc, max(1.0, rw - 20 * sc), max(1.0, 10 * sc), fill="#4A3528")
-        draw_rect(surf, rx1 + 10 * sc, by1 + 27 * sc, (rw - 20 * sc) * cd_ratio, max(1.0, 10 * sc), fill="#4CC9F0")
+        draw_text(surf, (rx1 + rx2) / 2, ry_b1 + 14 * sc, f"КД {wp['cd_left']:.1f}с", f_lbl, "#FFD166")
+        draw_rect(surf, rx1 + 10 * sc, ry_b1 + 27 * sc, max(1.0, rw_cur - 20 * sc), max(1.0, 10 * sc), fill="#4A3528")
+        draw_rect(surf, rx1 + 10 * sc, ry_b1 + 27 * sc, (rw_cur - 20 * sc) * cd_ratio, max(1.0, 10 * sc), fill="#4CC9F0")
     else:
-        draw_text(surf, (rx1 + rx2) / 2, by1 + 17 * sc, f"{wp['ammo']}/{w_def['max_ammo']}", f_val, "#FFF8E7" if wp["ammo"] > 1 else "#FF6B6B")
-        draw_text(surf, (rx1 + rx2) / 2, by1 + 35 * sc, "[R] ПЕРЕЗАРЯД.", f_hint, "#D8C3A5")
+        draw_text(surf, (rx1 + rx2) / 2, ry_b1 + (ry_b2 - ry_b1) * 0.35, f"{wp['ammo']}/{w_def['max_ammo']}", f_val, "#FFF8E7" if wp["ammo"] > 1 else "#FF6B6B")
+        draw_text(surf, (rx1 + rx2) / 2, ry_b1 + (ry_b2 - ry_b1) * 0.72, "[R] ПЕРЕЗАРЯД.", f_hint, "#D8C3A5")
 
-    lvl = plvl
-    ax1 = rx2 + gap
-    ax2 = ax1 + aw
-    ability_btn_box = (ax1, by1, ax2, by2)
+    ax1, ay_b1, ax2, ay_b2 = ability_btn_box
+    aw_cur = ax2 - ax1
     ab_ready = (p["ability_cd"] <= 0.0)
     ab_fill = "#7B2CBF" if ab_ready else card_bg
     ab_out = "#7AE582" if p["ability_active"] > 0.0 else ("#FFD166" if ab_ready else "#5C4033")
-    draw_rounded_rect(surf, ax1, by1, ax2, by2, 12 * sc, fill=ab_fill, outline=ab_out, width=bw)
+    draw_rounded_rect(surf, ax1, ay_b1, ax2, ay_b2, 12 * sc, fill=ab_fill, outline=ab_out, width=bw)
     if p["ability_active"] > 0.0:
-        draw_text(surf, (ax1 + ax2) / 2, by1 + 16 * sc, f"АКТ {p['ability_active']:.1f}с", f_btn, "#7AE582")
-        draw_text(surf, (ax1 + ax2) / 2, by1 + 34 * sc, lvl["ability_name"], f_hint, "#FFF8E7")
+        draw_text(surf, (ax1 + ax2) / 2, ay_b1 + (ay_b2 - ay_b1) * 0.34, f"АКТ {p['ability_active']:.1f}с", f_btn, "#7AE582")
+        draw_text(surf, (ax1 + ax2) / 2, ay_b1 + (ay_b2 - ay_b1) * 0.72, lvl["ability_name"], f_hint, "#FFF8E7")
     elif not ab_ready:
         ab_ratio = max(0.0, min(1.0, 1.0 - p["ability_cd"] / lvl["ability_cd"]))
-        draw_text(surf, (ax1 + ax2) / 2, by1 + 14 * sc, f"КД {p['ability_cd']:.1f}с", f_lbl, "#FFD166")
-        draw_rect(surf, ax1 + 10 * sc, by1 + 27 * sc, max(1.0, aw - 20 * sc), max(1.0, 10 * sc), fill="#4A3528")
-        draw_rect(surf, ax1 + 10 * sc, by1 + 27 * sc, (aw - 20 * sc) * ab_ratio, max(1.0, 10 * sc), fill="#C77DFF")
+        draw_text(surf, (ax1 + ax2) / 2, ay_b1 + 14 * sc, f"КД {p['ability_cd']:.1f}с", f_lbl, "#FFD166")
+        draw_rect(surf, ax1 + 10 * sc, ay_b1 + 27 * sc, max(1.0, aw_cur - 20 * sc), max(1.0, 10 * sc), fill="#4A3528")
+        draw_rect(surf, ax1 + 10 * sc, ay_b1 + 27 * sc, (aw_cur - 20 * sc) * ab_ratio, max(1.0, 10 * sc), fill="#C77DFF")
     else:
-        draw_text(surf, (ax1 + ax2) / 2, by1 + 16 * sc, lvl["ability_name"], f_btn, "#FFD166")
-        draw_text(surf, (ax1 + ax2) / 2, by1 + 34 * sc, "[ПКМ / F]", f_hint, "#FFF8E7")
+        draw_text(surf, (ax1 + ax2) / 2, ay_b1 + (ay_b2 - ay_b1) * 0.34, lvl["ability_name"], f_btn, "#FFD166")
+        draw_text(surf, (ax1 + ax2) / 2, ay_b1 + (ay_b2 - ay_b1) * 0.72, "[ПКМ / F]", f_hint, "#FFF8E7")
+
+    bsx1, bsy1, bsx2, bsy2 = block_shield_btn_box
+    bsw_cur = bsx2 - bsx1
+    bs_act = bool(p.get("block_shield", False))
+    bs_cd = float(p.get("block_shield_cd", 0.0))
+    bs_ready = (not bs_act and bs_cd <= 0.0)
+    bs_fill = "#0077B6" if bs_act else ("#1D3557" if bs_ready else card_bg)
+    bs_out = "#00F5D4" if bs_act else ("#4CC9F0" if bs_ready else "#5C4033")
+    draw_rounded_rect(surf, bsx1, bsy1, bsx2, bsy2, 12 * sc, fill=bs_fill, outline=bs_out, width=bw)
+    if bs_act:
+        draw_text(surf, (bsx1 + bsx2) / 2, bsy1 + (bsy2 - bsy1) * 0.34, "ЩИТ 1x", f_btn, "#00F5D4")
+        draw_text(surf, (bsx1 + bsx2) / 2, bsy1 + (bsy2 - bsy1) * 0.72, "АКТИВЕН", f_hint, "#FFFFFF")
+    elif bs_cd > 0.0:
+        bs_ratio = max(0.0, min(1.0, 1.0 - bs_cd / 10.0))
+        draw_text(surf, (bsx1 + bsx2) / 2, bsy1 + 14 * sc, f"КД {bs_cd:.1f}с", f_lbl, "#FFD166")
+        draw_rect(surf, bsx1 + 10 * sc, bsy1 + 27 * sc, max(1.0, bsw_cur - 20 * sc), max(1.0, 10 * sc), fill="#4A3528")
+        draw_rect(surf, bsx1 + 10 * sc, bsy1 + 27 * sc, (bsw_cur - 20 * sc) * bs_ratio, max(1.0, 10 * sc), fill="#4CC9F0")
+    else:
+        draw_text(surf, (bsx1 + bsx2) / 2, bsy1 + (bsy2 - bsy1) * 0.34, "ЩИТ 1x", f_btn, "#4CC9F0")
+        draw_text(surf, (bsx1 + bsx2) / 2, bsy1 + (bsy2 - bsy1) * 0.72, "[G]", f_hint, "#FFF8E7")
+
+    if fire_btn_box[2] > fire_btn_box[0]:
+        fx1, fy1, fx2, fy2 = fire_btn_box
+        draw_rounded_rect(surf, fx1, fy1, fx2, fy2, 12 * sc, fill="#9B2226" if not fire_btn_held else "#E63946", outline="#FFD166", width=bw * 1.1)
+        draw_text(surf, (fx1 + fx2) / 2, (fy1 + fy2) / 2, "ОГОНЬ", f_btn, "#FFFFFF")
+
+    if perk_choices and not shop_open and not game_over:
+        draw_perk_modal(surf, W, H, sc)
+    else:
+        perk_boxes = {}
 
     if boss_banner_timer > 0 and not shop_open and not paused and not game_over:
         draw_rounded_rect(surf, W / 2 - 160 * sc, H * 0.25 - 22 * sc, W / 2 + 160 * sc, H * 0.25 + 22 * sc, 12 * sc, fill=card_bg, outline="#FF4D6D", width=2.2)
@@ -4449,6 +5984,16 @@ def _damage_player(p, dmg, ele_x, y_msg, sc, esc, inv_frames=25):
     global game_over, duel_winner, duel_score
     if p["hp"] <= 0 or is_protected_p(p):
         return
+    if p.get("block_shield"):
+        p["block_shield"] = False
+        p["invuln"] = max(p["invuln"], 12)
+        play_sfx("coin")
+        trigger_vibrate(25)
+        floating_texts.append({"x": ele_x, "y": y_msg, "text": "БЛОК!", "color": "#00F5D4", "life": 24})
+        explosions.append({"x": ele_x, "y": y_msg + 30 * esc, "r": 12 * sc, "max_r": 65 * sc, "color": "#4CC9F0", "life": 10})
+        return
+    if not (room_mode == "duel" and net_mode != "solo"):
+        dmg = max(1, int(round(dmg * DIFFS[difficulty]["dmg_in"])))
     p["hp"] = max(0, p["hp"] - dmg)
     p["invuln"] = inv_frames
     p["combo"] = 0
@@ -4487,6 +6032,7 @@ def _damage_player(p, dmg, ele_x, y_msg, sc, esc, inv_frames=25):
 
 
 def _step_bg(dt_scroll=True):
+    global lightning_timer
     for c in clouds:
         c["x"] -= c["v"]
         if c["x"] < -0.2:
@@ -4500,6 +6046,35 @@ def _step_bg(dt_scroll=True):
                 sf["x"] = random.uniform(0.0, 1.0)
             if sf["x"] < -0.02:
                 sf["x"] = 1.02
+    if lightning_timer > 0:
+        lightning_timer -= 1
+    elif cur_level == "swamp" and dt_scroll and random.random() < (0.015 if event_kind == "weather_surge" else 0.004):
+        lightning_timer = 5
+    wp_mult = 1.8 if (event_timer > 0 and event_kind == "weather_surge") else 1.0
+    for wp_p in weather_particles:
+        if cur_level == "jungle":
+            wp_p["x"] -= 0.005 * wp_mult
+            wp_p["y"] += 0.026 * wp_mult
+        elif cur_level == "volcano":
+            wp_p["x"] -= 0.004 * wp_mult
+            wp_p["y"] -= 0.008 * wp_mult
+        elif cur_level in ("savanna", "steppe"):
+            wp_p["x"] -= 0.016 * wp_mult
+            wp_p["y"] += 0.002
+        elif cur_level == "swamp":
+            wp_p["x"] -= 0.004 * wp_mult
+            wp_p["y"] += 0.004 * wp_mult
+        else:
+            wp_p["x"] -= 0.009 * wp_mult
+            wp_p["y"] += 0.005 * wp_mult
+        if wp_p["x"] < -0.04:
+            wp_p["x"] = 1.04
+        if wp_p["y"] > 1.04:
+            wp_p["y"] = -0.03
+            wp_p["x"] = random.uniform(0.0, 1.0)
+        elif wp_p["y"] < -0.04:
+            wp_p["y"] = 1.03
+            wp_p["x"] = random.uniform(0.0, 1.0)
     if not dt_scroll:
         return
     for ac in acacias:
@@ -4518,10 +6093,13 @@ def _kill_bird_hit(b, owner_p, bx, by, sc, is_duel):
     owner_p["combo"] = min(10, owner_p.get("combo", 0) + 1)
     owner_p["combo_timer"] = 3.2
     combo_mult = 1 + min(3, owner_p["combo"] // 3)
-    mult = (2 if owner_p.get("x2_timer", 0.0) > 0.0 else 1) * combo_mult
+    mult = (2 if owner_p.get("x2_timer", 0.0) > 0.0 else 1) * combo_mult * DIFFS[difficulty]["rew"]
     reward = (5 if b["gold"] else 1) * mult
     score += reward
     owner_p["coins"] += reward
+    vamp = owner_p.get("perks", {}).get("vampire", 0)
+    if vamp > 0 and owner_p["hp"] > 0:
+        owner_p["hp"] = min(owner_p["max_hp"], owner_p["hp"] + 2 * vamp)
     play_sfx("coin")
     if boss is None and not boss_rush_mode:
         kills_since_boss += 1
@@ -4566,6 +6144,7 @@ def _explode_area(rx, ry, dmg, owner_p, sc, ground_y, horizon_y, is_duel, active
             floating_texts.append({"x": bbx, "y": bby - 18 * sc, "text": txt_dmg, "color": "#FFD700" if crit else "#FF6B35", "life": 20})
             kill_boss_if_dead(bbx, bby)
     if is_duel:
+        sd_mult = 2 if duel_round_time >= 45.0 else 1
         for idx_t, tgt in enumerate(active_players):
             if tgt["hp"] <= 0 or tgt.get("team", 0) == owner_p.get("team", 0):
                 continue
@@ -4573,12 +6152,13 @@ def _explode_area(rx, ry, dmg, owner_p, sc, ground_y, horizon_y, is_duel, active
             t_esc = sc * get_player_lvl(tgt)["scale"]
             t_cy = (tegy - 80 * t_esc) - tgt["jump_y"] * sc
             if math.hypot(rx - tex, ry - t_cy) < rad + 36 * t_esc:
-                _damage_player(tgt, final_dmg * 4, tex, t_cy - 50 * t_esc, sc, t_esc, 15)
+                _damage_player(tgt, final_dmg * 4 * sd_mult, tex, t_cy - 50 * t_esc, sc, t_esc, 15)
 
 
 def step_game(W, H):
     global t, score, game_over, current_sc, obstacle_cd, shake_timer, shake_mag
-    global kills_since_boss, boss, boss_banner_timer, last_tick, shield_spawn_cd
+    global kills_since_boss, boss, boss_banner_timer, boss_banner, last_tick, shield_spawn_cd
+    global duel_round_time, duel_crate_cd, event_cd, event_timer, event_kind
 
     update_music()
     now = time.monotonic()
@@ -4620,21 +6200,30 @@ def step_game(W, H):
             pesc = sc * get_player_lvl(p)["scale"]
             d_f = -1 if (room_mode == "duel" and p.get("team", 0) == 1) else 1
             bob = 0 if p["jump_y"] > 0 else math.sin(t * 2) * 6 * pesc
-            ey = egy - 80 * pesc + bob - p["jump_y"] * sc
+            cr_drop = 26 * pesc if (p.get("crouch_timer", 0.0) > 0.0 and p["jump_y"] <= 4) else 0.0
+            ey = egy - 80 * pesc + bob - p["jump_y"] * sc + cr_drop
             rx = ex - 6 * pesc * d_f
             ry = ey - 46 * pesc
             p["gun_x"] = rx + 2 * sc * d_f
             p["gun_y"] = ry - 18 * sc
+        if (auto_fire or fire_btn_held) and not paused and not shop_open and not perk_choices and not game_over:
+            lp = get_local_player()
+            if lp["hp"] > 0 and not lp["reloading"] and lp["weapons"][lp["cur_w"]]["cd_left"] <= 0.0:
+                if now - lp.get("_cl_auto_ts", 0.0) >= 0.14:
+                    lp["_cl_auto_ts"] = now
+                    lan_send_client({"type": "shoot", "ang": round(lp["aim_angle"], 4)})
         return
 
-    if net_mode == "solo" and (paused or shop_open):
+    if net_mode == "solo" and (paused or shop_open or perk_choices):
         return
     if game_over:
         if net_mode == "host":
             lan_broadcast_state(W, H, sc)
         return
 
-    t += 0.22
+    turbo_sp = 1.45 if round_mod == "turbo" else 1.0
+    t_dt = dt * turbo_sp
+    t += 0.22 * turbo_sp
     if boss_banner_timer > 0:
         boss_banner_timer -= 1
 
@@ -4647,21 +6236,31 @@ def step_game(W, H):
         pesc = sc * plvl["scale"]
         for wp in p["weapons"]:
             if wp["cd_left"] > 0.0:
-                wp["cd_left"] = max(0.0, wp["cd_left"] - dt)
+                wp["cd_left"] = max(0.0, wp["cd_left"] - t_dt)
         if p["ability_active"] > 0.0:
-            p["ability_active"] = max(0.0, p["ability_active"] - dt)
+            p["ability_active"] = max(0.0, p["ability_active"] - t_dt)
         if p["ability_cd"] > 0.0:
-            p["ability_cd"] = max(0.0, p["ability_cd"] - dt)
+            p["ability_cd"] = max(0.0, p["ability_cd"] - t_dt)
+        if p.get("block_shield_cd", 0.0) > 0.0:
+            p["block_shield_cd"] = max(0.0, p["block_shield_cd"] - t_dt)
         if p["shield_timer"] > 0.0:
-            p["shield_timer"] = max(0.0, p["shield_timer"] - dt)
+            p["shield_timer"] = max(0.0, p["shield_timer"] - t_dt)
         if p.get("x2_timer", 0.0) > 0.0:
-            p["x2_timer"] = max(0.0, p["x2_timer"] - dt)
+            p["x2_timer"] = max(0.0, p["x2_timer"] - t_dt)
+        if p.get("rapid_timer", 0.0) > 0.0:
+            p["rapid_timer"] = max(0.0, p["rapid_timer"] - t_dt)
+        if p.get("fire_timer", 0.0) > 0.0:
+            p["fire_timer"] = max(0.0, p["fire_timer"] - t_dt)
+        if p.get("chat_timer", 0.0) > 0.0:
+            p["chat_timer"] = max(0.0, p["chat_timer"] - dt)
+        if p.get("crouch_timer", 0.0) > 0.0:
+            p["crouch_timer"] = max(0.0, p["crouch_timer"] - t_dt)
         if p.get("combo_timer", 0.0) > 0.0:
-            p["combo_timer"] = max(0.0, p["combo_timer"] - dt)
+            p["combo_timer"] = max(0.0, p["combo_timer"] - t_dt)
             if p["combo_timer"] <= 0.0:
                 p["combo"] = 0
         if p.get("pet") and p["hp"] > 0:
-            p["pet_cd"] = max(0.0, p.get("pet_cd", 0.0) - dt)
+            p["pet_cd"] = max(0.0, p.get("pet_cd", 0.0) - t_dt)
         if p["invuln"] > 0:
             p["invuln"] -= 1
         p["recoil"] = max(0.0, p["recoil"] - 0.8)
@@ -4676,7 +6275,7 @@ def step_game(W, H):
 
         if p["jump_y"] > 0 or p["jump_vy"] > 0:
             p["jump_y"] += p["jump_vy"]
-            p["jump_vy"] -= 1.05
+            p["jump_vy"] -= (0.62 if round_mod == "low_grav" else 1.05)
             if p["jump_y"] <= 0:
                 p["jump_y"] = 0.0
                 p["jump_vy"] = 0.0
@@ -4685,7 +6284,8 @@ def step_game(W, H):
         if p["reloading"]:
             w_def = WEAPONS[p["cur_w"]]
             wp = p["weapons"][p["cur_w"]]
-            p["reload_prog"] += w_def["reload_spd"]
+            fr_lvl = p.get("perks", {}).get("frenzy", 0)
+            p["reload_prog"] += w_def["reload_spd"] * turbo_sp * (1.28 ** fr_lvl)
             if p["reload_prog"] >= 1.0:
                 wp["ammo"] = w_def["max_ammo"]
                 p["reloading"] = False
@@ -4694,9 +6294,12 @@ def step_game(W, H):
         ex, egy = get_elephant_slot(idx, n_pl, W, H, sc, p=p)
         d_f = -1 if (room_mode == "duel" and net_mode != "solo" and p.get("team", 0) == 1) else 1
         bob = 0 if p["jump_y"] > 0 else math.sin(t * 2) * 6 * pesc
-        ey = egy - 80 * pesc + bob - p["jump_y"] * sc
+        cr_drop = 26 * pesc if (p.get("crouch_timer", 0.0) > 0.0 and p["jump_y"] <= 4) else 0.0
+        ey = egy - 80 * pesc + bob - p["jump_y"] * sc + cr_drop
         p["gun_x"] = (ex - 6 * pesc * d_f) + 2 * sc * d_f
         p["gun_y"] = (ey - 46 * pesc) - 18 * sc
+        if (auto_fire or fire_btn_held) and p["id"] == local_pid and not paused and not shop_open and not perk_choices and not game_over:
+            shoot_angle_p(p, p["aim_angle"])
 
         if p.get("pet") and p["hp"] > 0 and p.get("pet_cd", 0.0) <= 0.0:
             p["pet_cd"] = 2.2
@@ -4729,8 +6332,52 @@ def step_game(W, H):
     _step_bg(dt_scroll=True)
 
     is_duel = (room_mode == "duel" and net_mode != "solo")
+    if is_duel:
+        prev_rt = duel_round_time
+        duel_round_time += dt
+        if duel_round_time >= 45.0 and prev_rt < 45.0:
+            floating_texts.append({"x": W / 2, "y": H * 0.28, "text": "ВНЕЗАПНАЯ СМЕРТЬ! x2 УРОН!", "color": "#FF4D6D", "life": 45})
+            play_sfx("boss")
+            trigger_shake(8, 5.0)
+        duel_crate_cd -= 1
+        if duel_crate_cd <= 0 and len(duel_crates) < 2:
+            duel_crates.append({
+                "x": random.uniform(0.43, 0.57),
+                "y": 0.08,
+                "vy": 0.0042,
+                "kind": random.choice(["rapid", "fire", "heal", "coins"]),
+                "p": random.uniform(0.0, 6.28),
+            })
+            duel_crate_cd = 260
+        for cr in duel_crates:
+            if cr["y"] < 0.56:
+                cr["y"] += cr["vy"]
     if boss_rush_mode and not is_duel and boss is None:
         spawn_boss()
+    if not is_duel and boss is None:
+        if event_timer > 0:
+            event_timer -= 1
+            if event_timer <= 0:
+                event_kind = ""
+        else:
+            event_cd -= 1
+            if event_cd <= 0:
+                event_cd = random.randint(460, 680)
+                event_kind = random.choice(["gold_flock", "chest_drop", "weather_surge"])
+                event_timer = 180
+                if event_kind == "gold_flock":
+                    boss_banner = "СТАЯ ЗОЛОТЫХ ПТИЦ!"
+                    boss_banner_timer = 65
+                    for i_g in range(min(3, len(birds))):
+                        birds[i_g].update(make_bird(start_x=1.06 + i_g * 0.09, gold=True))
+                elif event_kind == "chest_drop":
+                    boss_banner = "ЛЕТЯЩИЙ СУНДУК В НЕБЕ!"
+                    boss_banner_timer = 65
+                    shield_targets.append(make_shield_target("chest"))
+                else:
+                    boss_banner = "ПОРЫВ СТИХИИ! БОНУС!"
+                    boss_banner_timer = 65
+                    shield_targets.append(make_shield_target("x2"))
     if not is_duel and not (boss and boss["mode"] == "ground"):
         obstacle_cd -= 1
         if obstacle_cd <= 0:
@@ -4739,7 +6386,7 @@ def step_game(W, H):
 
     obs_hit_range = 52 * sc * (0.85 + 0.15 * lvl["scale"])
     for obs in obstacles[:]:
-        obs["x"] -= 0.011
+        obs["x"] -= 0.011 * turbo_sp
         if obs["x"] < -0.15:
             obstacles.remove(obs)
             continue
@@ -4749,7 +6396,11 @@ def step_game(W, H):
                 if p["hp"] <= 0:
                     continue
                 ex, egy = get_elephant_slot(idx, n_pl, W, H, sc)
-                if abs(ox - (ex + 20 * esc)) < obs_hit_range and p["jump_y"] < 36:
+                if obs.get("duck"):
+                    hit_cond = (abs(ox - (ex + 20 * esc)) < obs_hit_range and not (p.get("crouch_timer", 0.0) > 0.0 and p["jump_y"] < 14))
+                else:
+                    hit_cond = (abs(ox - (ex + 20 * esc)) < obs_hit_range and p["jump_y"] < 36)
+                if hit_cond:
                     if p["armor_lvl"] >= 3:
                         obs["broken"] = True
                         floating_texts.append({"x": ox, "y": egy - 30 * sc, "text": "ТАРАН!", "color": "#FFD700", "life": 20})
@@ -4760,7 +6411,7 @@ def step_game(W, H):
                     break
 
     for b in birds:
-        b["x"] -= b["v"]
+        b["x"] -= b["v"] * turbo_sp
         if b["x"] < -0.1:
             b.update(make_bird())
 
@@ -4797,6 +6448,16 @@ def step_game(W, H):
                 boss["y"] = max(0.18, boss["y"] - 0.006)
                 if boss["state_timer"] <= 0:
                     boss["state"] = "swoop"
+            elif boss["state"] == "duck_warn":
+                boss["state_timer"] -= 1
+                if boss["state_timer"] <= 0:
+                    boss_projectiles.append({
+                        "x": boss["x"] * W - 40 * sc, "y": ground_y - 82 * sc,
+                        "vx": -(12.2 + boss["tier"] * 0.7) * sc, "vy": 0.0,
+                        "kind": "high_sweep", "grav": 0.0, "bounce": False,
+                    })
+                    boss["state"] = "hover"
+                    boss["attack_cd"] = max(36, 54 - boss["tier"] * 4)
             elif boss["state"] == "swoop":
                 boss["x"] -= 0.023
                 low_y = (ground_y - 28 * sc) / max(1.0, horizon_y)
@@ -4821,6 +6482,8 @@ def step_game(W, H):
                     boss["x"] = 0.78
                     boss["state"] = "hover"
                     boss["attack_cd"] = 42
+                    boss["did_sweep"] = False
+                    boss["sweep_pending"] = True
             elif boss["state"] == "barrage":
                 boss["x"] = 0.78 + math.sin(boss["phase"] * 0.9) * 0.04
                 boss["y"] = 0.30 + math.sin(boss["phase"] * 1.4) * 0.08
@@ -4840,19 +6503,28 @@ def step_game(W, H):
                     if boss["burst_left"] <= 0:
                         boss["state"] = "hover"
                         boss["attack_cd"] = max(38, 56 - boss["tier"] * 4)
+                        boss["did_sweep"] = False
+                        boss["sweep_pending"] = True
             else:
                 boss["x"] = 0.78 + math.sin(boss["phase"] * 0.65) * 0.06
                 boss["y"] = 0.36 + math.sin(boss["phase"] * 1.1) * 0.14
                 boss["attack_cd"] -= 1
                 if boss["attack_cd"] <= 0:
                     bx, by = boss["x"] * W, boss["y"] * horizon_y
-                    if boss["kind"] in ("eagle", "wyvern") and boss["attacks_done"] >= 2:
+                    if (boss.get("sweep_pending") and boss["attacks_done"] == 0) or (not boss.get("did_sweep") and boss["attacks_done"] >= 1 and boss["kind"] not in ("wyvern", "phoenix", "condor")):
+                        boss["did_sweep"] = True
+                        boss["sweep_pending"] = False
+                        boss["state"] = "duck_warn"
+                        boss["state_timer"] = 24
+                        boss["attacks_done"] += 1
+                    elif boss["kind"] in ("eagle", "wyvern", "heron", "falcon", "toucan", "phoenix") and boss["attacks_done"] >= 2:
                         boss["state"] = "swoop_warn"
                         boss["state_timer"] = 24
                         boss["attacks_done"] = 0
                         boss["charge_hit"] = False
-                    elif boss["kind"] == "wyvern" and boss["attacks_done"] == 1:
-                        floating_texts.append({"x": bx, "y": by - 28 * sc, "text": "ОГНЕПАД!", "color": "#FF6B35", "life": 24})
+                    elif boss["kind"] in ("wyvern", "phoenix") and boss["attacks_done"] == 1:
+                        b_msg = "ОГНЕПАД!" if boss["kind"] == "wyvern" else "ПЕПЕЛ!"
+                        floating_texts.append({"x": bx, "y": by - 28 * sc, "text": b_msg, "color": "#FF6B35", "life": 24})
                         for off_t in (-45 * sc, 45 * sc, 135 * sc):
                             tx = ele_x + off_t
                             flight_t = 34.0
@@ -4889,8 +6561,8 @@ def step_game(W, H):
                     else:
                         tx, ty = ele_x + 15 * sc, tgt_mount_cy - 8 * sc
                         ang = math.atan2(ty - by, tx - bx)
-                        spd = (11.0 if boss["kind"] in ("condor", "wyvern") else 9.5 + boss["tier"] * 0.8) * sc
-                        offsets = (-0.14, 0.0, 0.14) if boss["kind"] in ("snow_owl", "wyvern") else (-0.08, 0.06)
+                        spd = (11.0 if boss["kind"] in ("condor", "wyvern", "falcon", "phoenix") else 9.5 + boss["tier"] * 0.8) * sc
+                        offsets = (-0.18, 0.0, 0.18) if boss["kind"] in ("heron", "falcon", "toucan") else ((-0.14, 0.0, 0.14) if boss["kind"] in ("snow_owl", "wyvern", "phoenix") else (-0.08, 0.06))
                         for offset in offsets:
                             a = ang + offset
                             boss_projectiles.append({
@@ -4920,6 +6592,16 @@ def step_game(W, H):
                         dust_particles.append({"x": boss["x"] * W - 20 * sc, "y": ground_y, "r": random.uniform(6, 12) * sc, "life": 15})
                     boss["state"] = "idle"
                     boss["attack_cd"] = max(36, 52 - boss["tier"] * 4)
+            elif boss["state"] == "duck_warn":
+                boss["state_timer"] -= 1
+                if boss["state_timer"] <= 0:
+                    boss_projectiles.append({
+                        "x": boss["x"] * W - 45 * sc, "y": ground_y - 82 * sc,
+                        "vx": -(12.2 + boss["tier"] * 0.7) * sc, "vy": 0.0,
+                        "kind": "high_sweep", "grav": 0.0, "bounce": False,
+                    })
+                    boss["state"] = "idle"
+                    boss["attack_cd"] = max(36, 52 - boss["tier"] * 4)
             elif boss["state"] == "burst":
                 boss["burst_cd"] -= 1
                 if boss["burst_cd"] <= 0 and boss["burst_left"] > 0:
@@ -4939,19 +6621,26 @@ def step_game(W, H):
             elif boss["state"] == "idle":
                 boss["attack_cd"] -= 1
                 if boss["attack_cd"] <= 0:
-                    if boss["attacks_done"] >= 2:
+                    if (boss.get("sweep_pending") and boss["attacks_done"] == 0) or (not boss.get("did_sweep") and boss["attacks_done"] >= 1 and boss["kind"] not in ("hippo", "swamp_croc", "lavacroc", "gorilla", "rhino", "bison", "magma_golem", "polar_bear")):
+                        boss["did_sweep"] = True
+                        boss["sweep_pending"] = False
+                        boss["state"] = "duck_warn"
+                        boss["state_timer"] = 24
+                        boss["attacks_done"] += 1
+                    elif boss["attacks_done"] >= 2:
                         boss["state"] = "warn"
                         boss["state_timer"] = 26
                         boss["attacks_done"] = 0
                         boss["charge_hit"] = False
-                    elif boss["kind"] == "hippo" and boss["attacks_done"] == 1:
+                    elif boss["kind"] in ("hippo", "swamp_croc", "lavacroc", "gorilla") and boss["attacks_done"] == 1:
                         boss["state"] = "stomp"
                         boss["state_timer"] = 22
                         boss["attacks_done"] += 1
-                    elif boss["kind"] == "rhino" and boss["attacks_done"] == 1:
+                    elif boss["kind"] in ("rhino", "bison", "magma_golem") and boss["attacks_done"] == 1:
                         bx = boss["x"] * W - 68 * sc
                         by = ground_y - 24 * sc
-                        floating_texts.append({"x": bx, "y": by - 36 * sc, "text": "РОГ!", "color": "#FFD166", "life": 22})
+                        r_lbl = "РОГ!" if boss["kind"] == "rhino" else ("МАГМА!" if boss["kind"] == "magma_golem" else "РОГА!")
+                        floating_texts.append({"x": bx, "y": by - 36 * sc, "text": r_lbl, "color": "#FFD166", "life": 22})
                         for svx, svy in [(-7.5, -10.5), (-9.8, -8.5), (-12.2, -6.5)]:
                             boss_projectiles.append({
                                 "x": bx, "y": by,
@@ -4974,7 +6663,7 @@ def step_game(W, H):
                             })
                         boss["attacks_done"] += 1
                         boss["attack_cd"] = max(38, 54 - boss["tier"] * 4)
-                    elif boss["kind"] == "leopard":
+                    elif boss["kind"] in ("leopard", "anaconda", "steppe_wolf", "jaguar"):
                         boss["state"] = "burst"
                         boss["burst_left"] = 2
                         boss["burst_cd"] = 0
@@ -5005,10 +6694,10 @@ def step_game(W, H):
                 boss["state_timer"] -= 1
                 if boss["state_timer"] <= 0:
                     boss["state"] = "charge"
-                    if boss["kind"] == "rhino":
+                    if boss["kind"] in ("rhino", "bison", "magma_golem", "gorilla"):
                         trigger_shake(6, 4.0)
             elif boss["state"] == "charge":
-                charge_spd = 0.028 if boss["kind"] == "leopard" else (0.027 if boss["kind"] == "rhino" else (0.025 if boss["kind"] == "polar_bear" else 0.022))
+                charge_spd = 0.028 if boss["kind"] in ("leopard", "steppe_wolf", "jaguar") else (0.027 if boss["kind"] in ("rhino", "bison") else (0.025 if boss["kind"] in ("polar_bear", "swamp_croc", "lavacroc") else 0.022))
                 boss["x"] -= charge_spd
                 if random.random() < 0.6:
                     dust_particles.append({"x": boss["x"] * W + 30 * sc, "y": ground_y, "r": random.uniform(5, 11) * sc, "life": 12})
@@ -5031,6 +6720,8 @@ def step_game(W, H):
                     boss["x"] = 0.78
                     boss["state"] = "idle"
                     boss["attack_cd"] = 45
+                    boss["did_sweep"] = False
+                    boss["sweep_pending"] = True
 
     # Снаряды босса
     for bp in boss_projectiles[:]:
@@ -5061,10 +6752,18 @@ def step_game(W, H):
                 continue
             ex, egy = get_elephant_slot(idx, n_pl, W, H, sc)
             e_hit_y = (egy - 80 * esc) - p["jump_y"] * sc
-            hit_ele = (
-                abs(bp["x"] - (ex + 10 * esc)) < 48 * esc
-                and abs(bp["y"] - e_hit_y) < (34 * esc if is_ground_proj else 42 * esc)
-            )
+            if bp["kind"] == "high_sweep":
+                is_ducked = (p.get("crouch_timer", 0.0) > 0.0 and p["jump_y"] < 14)
+                hit_ele = (
+                    abs(bp["x"] - (ex + 10 * esc)) < 50 * esc
+                    and not is_ducked
+                    and p["jump_y"] < 85
+                )
+            else:
+                hit_ele = (
+                    abs(bp["x"] - (ex + 10 * esc)) < 48 * esc
+                    and abs(bp["y"] - e_hit_y) < (34 * esc if is_ground_proj else 42 * esc)
+                )
             if hit_ele:
                 boss_projectiles.remove(bp)
                 dmg = max(8, 20 - p["armor_lvl"] * 4)
@@ -5117,11 +6816,49 @@ def step_game(W, H):
                     hit = True
                     break
                 _kill_bird_hit(b, owner_p, bx, by, sc, is_duel)
+                blast_lvl = owner_p.get("perks", {}).get("blast", 0)
+                if blast_lvl > 0:
+                    b_rad = (48 + 16 * blast_lvl) * sc
+                    explosions.append({"x": bx, "y": by, "r": 10 * sc, "max_r": b_rad, "color": "#FF6B35", "life": 10})
+                    for nb in birds:
+                        if nb is not b and math.hypot(nb["x"] * W - bx, nb["y"] * horizon_y - by) < b_rad:
+                            _kill_bird_hit(nb, owner_p, nb["x"] * W, nb["y"] * horizon_y, sc, is_duel)
                 if not pr["pierce"]:
                     hit = True
                     break
 
         if not hit and is_duel:
+            for cr in duel_crates[:]:
+                cx_c = cr["x"] * W
+                cy_c = cr["y"] * horizon_y + math.sin(t * 1.6 + cr["p"]) * 6 * sc
+                if math.hypot(pr["x"] - cx_c, pr["y"] - cy_c) < 26 * sc:
+                    ckind = cr["kind"]
+                    duel_crates.remove(cr)
+                    if ckind == "rapid":
+                        owner_p["rapid_timer"] = 7.0
+                        msg_t, msg_c = "ШКВАЛ 7с!", "#4CC9F0"
+                    elif ckind == "fire":
+                        owner_p["fire_timer"] = 8.0
+                        msg_t, msg_c = "ОГОНЬ +50% 8с!", "#FF6B35"
+                    elif ckind == "heal":
+                        owner_p["hp"] = min(owner_p["max_hp"], owner_p["hp"] + 35)
+                        owner_p["shield_timer"] = max(owner_p["shield_timer"], 4.0)
+                        msg_t, msg_c = "+35 HP + ЩИТ!", "#7AE582"
+                    else:
+                        owner_p["coins"] += 15
+                        msg_t, msg_c = "+$15 БОНУС!", "#FFD166"
+                    play_sfx("coin")
+                    floating_texts.append({"x": cx_c, "y": cy_c - 14 * sc, "text": msg_t, "color": msg_c, "life": 28})
+                    for _ in range(10):
+                        ang = random.uniform(0, 6.28)
+                        spd = random.uniform(2, 5) * sc
+                        feathers.append({"x": cx_c, "y": cy_c, "vx": math.cos(ang) * spd, "vy": math.sin(ang) * spd - sc, "color": msg_c, "life": 18})
+                    if pr["kind"] == "rocket" or not pr["pierce"]:
+                        hit = True
+                    break
+
+        if not hit and is_duel:
+            sd_mult = 2 if duel_round_time >= 45.0 else 1
             for idx_t, tgt in enumerate(active_players):
                 if tgt["hp"] <= 0 or tgt.get("team", 0) == pr.get("team", 0):
                     continue
@@ -5133,7 +6870,7 @@ def step_game(W, H):
                         _explode_area(pr["x"], pr["y"], pr["dmg"], owner_p, sc, ground_y, horizon_y, is_duel, active_players, n_pl, W, H, esc, crit=pr.get("crit", False))
                     else:
                         is_crit = pr.get("crit", False)
-                        dmg_pvp = pr["dmg"] * (10 if is_crit else 5)
+                        dmg_pvp = pr["dmg"] * (10 if is_crit else 5) * sd_mult
                         if is_crit:
                             floating_texts.append({"x": tex, "y": t_cy - 70 * t_esc, "text": "КРИТ!", "color": "#FFD700", "life": 18})
                         _damage_player(tgt, dmg_pvp, tex, t_cy - 50 * t_esc, sc, t_esc, 12)
@@ -5155,6 +6892,13 @@ def step_game(W, H):
                     elif tkind == "x2":
                         owner_p["x2_timer"] = 10.0
                         msg_t, msg_c = "x2 МОНЕТЫ 10с!", "#FFD166"
+                        play_sfx("coin")
+                    elif tkind == "chest":
+                        owner_p["coins"] += 20
+                        owner_p["shield_timer"] = max(owner_p["shield_timer"], 5.0)
+                        heal = min(20, owner_p["max_hp"] - owner_p["hp"])
+                        owner_p["hp"] += heal
+                        msg_t, msg_c = "СУНДУК +$20 +ЩИТ!", "#FFD700"
                         play_sfx("coin")
                     elif tkind == "bomb":
                         msg_t, msg_c = "БАБАХ!", "#FF6B35"
@@ -5301,6 +7045,32 @@ def render_frame(surf):
     for obs in obstacles:
         draw_obstacle(surf, obs["x"] * W, ground_y, obs, sc)
 
+    for bar in duel_barriers:
+        bx_bar = bar["x"] * W
+        bcol = "#2A9D8F" if bar["team"] == 0 else "#E63946"
+        w_b, h_b = 16 * sc, 62 * sc
+        draw_rounded_rect(surf, bx_bar - w_b, ground_y - h_b, bx_bar + w_b, ground_y + 4 * sc, 6 * sc, fill="#5C4D42", outline=bcol, width=max(2, 2.4 * sc))
+        draw_rect(surf, bx_bar - w_b * 0.6, ground_y - h_b + 8 * sc, w_b * 1.2, 6 * sc, fill=bcol)
+        if bar["hp"] < bar["max_hp"] * 0.6:
+            draw_line_seg(surf, bx_bar - 7 * sc, ground_y - h_b + 14 * sc, bx_bar + 4 * sc, ground_y - 26 * sc, max(1.5, 2 * sc), "#241812")
+            draw_line_seg(surf, bx_bar + 4 * sc, ground_y - 26 * sc, bx_bar - 4 * sc, ground_y - 8 * sc, max(1.5, 2 * sc), "#241812")
+        hp_br = max(0.0, bar["hp"] / max(1, bar["max_hp"]))
+        draw_rect(surf, bx_bar - w_b, ground_y - h_b - 9 * sc, w_b * 2, 5 * sc, fill="#241812")
+        draw_rect(surf, bx_bar - w_b, ground_y - h_b - 9 * sc, w_b * 2 * hp_br, 5 * sc, fill=bcol)
+
+    for cr in duel_crates:
+        cx_c = cr["x"] * W
+        cy_c = cr["y"] * horizon_y + math.sin(t * 1.6 + cr["p"]) * 6 * sc
+        ck = cr["kind"]
+        # Парашют + деревянный ящик
+        draw_arc_shape(surf, cx_c - 18 * sc, cy_c - 38 * sc, cx_c + 18 * sc, cy_c - 14 * sc, 0, 180, fill="#FFF8E7", outline="#E63946", width=1.4)
+        draw_line_seg(surf, cx_c - 14 * sc, cy_c - 24 * sc, cx_c - 8 * sc, cy_c - 10 * sc, 1.2 * sc, "#D8C3A5")
+        draw_line_seg(surf, cx_c + 14 * sc, cy_c - 24 * sc, cx_c + 8 * sc, cy_c - 10 * sc, 1.2 * sc, "#D8C3A5")
+        ccol = "#4CC9F0" if ck == "rapid" else ("#FF6B35" if ck == "fire" else ("#7AE582" if ck == "heal" else "#FFD166"))
+        clbl = "КД" if ck == "rapid" else ("ОГН" if ck == "fire" else ("+HP" if ck == "heal" else "$$"))
+        draw_rounded_rect(surf, cx_c - 14 * sc, cy_c - 12 * sc, cx_c + 14 * sc, cy_c + 14 * sc, 4 * sc, fill="#6F4E37", outline=ccol, width=2.0)
+        draw_text(surf, cx_c, cy_c + 1 * sc, clbl, max(8.5, int(9.5 * sc)), ccol)
+
     with net_lock:
         draw_list = list(players)
     n_pl = len(draw_list)
@@ -5326,6 +7096,23 @@ def render_frame(surf):
         for sf in snowflakes:
             sx, sy, sr = sf["x"] * W, sf["y"] * H, sf["r"] * sc
             draw_oval(surf, sx - sr, sy - sr, sx + sr, sy + sr, fill="#FFFFFF")
+
+    if lightning_timer > 0 and cur_level == "swamp":
+        draw_rect(surf, 0, 0, W, H, fill="#DCEBF7")
+    w_lim = len(weather_particles) if (event_timer > 0 and event_kind == "weather_surge") else 32
+    for wp_p in weather_particles[:w_lim]:
+        wx_p, wy_p = wp_p["x"] * W, wp_p["y"] * H
+        wl = wp_p["l"] * sc
+        if cur_level == "jungle":
+            draw_line_seg(surf, wx_p, wy_p, wx_p - 4 * wl, wy_p + 12 * wl, max(1.0, 1.4 * sc), "#90E0EF")
+        elif cur_level == "volcano":
+            draw_oval(surf, wx_p - 2 * wl, wy_p - 2 * wl, wx_p + 2 * wl, wy_p + 2 * wl, fill="#FF9F1C")
+        elif cur_level in ("savanna", "steppe"):
+            draw_line_seg(surf, wx_p, wy_p, wx_p - 12 * wl, wy_p + 1.5 * wl, max(1.0, 1.3 * sc), "#E9C46A")
+        elif cur_level == "swamp":
+            draw_oval(surf, wx_p - 4 * wl, wy_p - 2 * wl, wx_p + 4 * wl, wy_p + 2 * wl, fill="#74C69D")
+        elif cur_level == "mountains":
+            draw_line_seg(surf, wx_p, wy_p, wx_p - 9 * wl, wy_p + 3 * wl, max(1.0, 1.2 * sc), "#DCEBF7")
 
     for ex in explosions:
         r = ex["r"]
@@ -5386,6 +7173,7 @@ def render_frame(surf):
 _RU_KEY_MAP = {
     "ц": "w", "а": "f", "к": "r", "й": "q",
     "у": "e", "и": "b", "ь": "m", "з": "p",
+    "ы": "s", "с": "c",
 }
 _SPECIAL_KEYS = {
     8: "backspace",
@@ -5397,6 +7185,7 @@ _SPECIAL_KEYS = {
     266: ".",
     271: "enter",
     273: "up",
+    274: "down",
     257: "1",
     258: "2",
     259: "3",
@@ -5444,6 +7233,12 @@ class GameWidget(Widget):
         btn = getattr(touch, "button", None)
         if btn in (None, "left"):
             handle_pointer_move(touch.x, self.height - touch.y)
+        return True
+
+    def on_touch_up(self, touch):
+        btn = getattr(touch, "button", None)
+        if btn in (None, "left"):
+            handle_pointer_up(touch.x, self.height - touch.y)
         return True
 
     def update(self, _dt):

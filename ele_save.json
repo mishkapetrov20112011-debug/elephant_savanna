@@ -1,0 +1,61 @@
+{
+  "player_name": "Игрок",
+  "best_scores": {
+    "savanna": 70,
+    "winter": 6,
+    "mountains": 6,
+    "swamp": 0,
+    "steppe": 0,
+    "jungle": 0,
+    "volcano": 0,
+    "boss_rush": 0
+  },
+  "bosses_killed": 0,
+  "duel_wins": 82,
+  "total_birds": 187,
+  "unlocked_skins": [
+    "default",
+    "crown",
+    "gold",
+    "shades"
+  ],
+  "equipped_skin": "default",
+  "achievements": [
+    "duelist",
+    "hunter"
+  ],
+  "control_layout": "classic",
+  "btn_scale": "normal",
+  "auto_fire": false,
+  "show_fire_btn": false,
+  "custom_btns": {
+    "jump": [
+      0.12,
+      0.88
+    ],
+    "crouch": [
+      0.27,
+      0.88
+    ],
+    "switch": [
+      0.55,
+      0.89
+    ],
+    "reload": [
+      0.7,
+      0.89
+    ],
+    "ability": [
+      0.87,
+      0.89
+    ],
+    "shield": [
+      0.71,
+      0.72
+    ],
+    "fire": [
+      0.87,
+      0.72
+    ]
+  }
+}
