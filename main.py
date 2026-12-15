@@ -469,15 +469,28 @@ def _default_progress():
 progress_data = _default_progress()
 
 
+_running_app = None
+
+
 def _get_save_path():
     try:
-        get_app = getattr(App, "get_running_app", None)
-        app = get_app() if callable(get_app) else None
+        app = _running_app
+        if app is None:
+            get_app = getattr(App, "get_running_app", None)
+            app = get_app() if callable(get_app) else None
         if app is not None and getattr(app, "user_data_dir", None):
             os.makedirs(app.user_data_dir, exist_ok=True)
             return os.path.join(app.user_data_dir, "ele_save.json")
     except Exception:
         pass
+    if IS_ANDROID:
+        for env_key in ("ANDROID_PRIVATE", "ANDROID_APP_PATH"):
+            try:
+                priv = os.environ.get(env_key)
+                if priv and os.path.isdir(priv) and os.access(priv, os.W_OK):
+                    return os.path.join(priv, "ele_save.json")
+            except Exception:
+                pass
     try:
         base = os.path.dirname(os.path.abspath(__file__))
         if os.access(base, os.W_OK):
@@ -500,7 +513,7 @@ def load_progress():
                 if isinstance(bs, dict):
                     for k in d["best_scores"]:
                         d["best_scores"][k] = max(0, int(bs.get(k, 0)))
-                pn = str(raw.get("player_name", "Игрок")).strip()[:12]
+                pn = str(raw.get("player_name", "Игрок")).strip()[:14]
                 d["player_name"] = pn if pn else "Игрок"
                 d["bosses_killed"] = max(0, int(raw.get("bosses_killed", 0)))
                 d["duel_wins"] = max(0, int(raw.get("duel_wins", 0)))
@@ -534,11 +547,35 @@ def load_progress():
     return d
 
 
+def _sync_loaded_profile_to_player():
+    changed = False
+    for ach in ACHIEVEMENTS:
+        if ach["id"] not in progress_data["achievements"] and ach["check"](progress_data):
+            progress_data["achievements"].append(ach["id"])
+            changed = True
+    if "players" in globals() and players and net_mode == "solo":
+        pn = str(progress_data.get("player_name", "Игрок")).strip()[:14]
+        players[0]["name"] = pn if pn else "Игрок"
+        players[0]["skin"] = progress_data.get("equipped_skin", "default")
+    if changed:
+        save_progress()
+
+
 def save_progress():
     try:
         path = _get_save_path()
-        with open(path, "w", encoding="utf-8") as f:
+        parent = os.path.dirname(path)
+        if parent:
+            os.makedirs(parent, exist_ok=True)
+        tmp_path = path + ".tmp"
+        with open(tmp_path, "w", encoding="utf-8") as f:
             json.dump(progress_data, f, ensure_ascii=False, indent=2)
+            f.flush()
+            try:
+                os.fsync(f.fileno())
+            except Exception:
+                pass
+        os.replace(tmp_path, path)
     except Exception:
         pass
 
@@ -1927,6 +1964,8 @@ def apply_net_state(W, H, sc):
     prev_score = score
     prev_bbt = boss_banner_timer
     prev_ex_len = len(explosions)
+    prev_had_boss = (boss is not None)
+    prev_go = game_over
 
     t = float(pkt.get("t", t))
     cur_level = pkt.get("lvl", cur_level)
@@ -2069,6 +2108,16 @@ def apply_net_state(W, H, sc):
         {"x": f[0] * W, "y": f[1] * H, "color": f[2], "life": 10}
         for f in pkt.get("fe", [])
     ]
+    if prev_had_boss and boss is None and not game_over and score >= prev_score and score > 0:
+        progress_data["bosses_killed"] += 1
+        save_progress()
+        check_progress_unlocks(announce=True)
+    if not prev_go and game_over and room_mode == "duel" and duel_winner >= 0:
+        lp = get_local_player()
+        if lp.get("team", 0) == duel_winner:
+            progress_data["duel_wins"] += 1
+            save_progress()
+            check_progress_unlocks(announce=True)
 
 
 def is_protected_p(p):
@@ -2349,6 +2398,7 @@ def kill_boss_if_dead(bx, by):
     boss_projectiles.clear()
     if net_mode != "client":
         progress_data["bosses_killed"] += 1
+        save_progress()
         record_score_progress()
         trigger_vibrate(55)
         if net_mode == "solo" and len(players) == 1:
@@ -2785,6 +2835,7 @@ def handle_pointer_up(px=0.0, py=0.0):
 
 def _return_to_start_menu():
     global menu_open, screen_mode, paused, shop_open, game_over, can_resume
+    save_progress()
     lan_stop()
     paused = False
     shop_open = False
@@ -2796,6 +2847,7 @@ def _return_to_start_menu():
 
 def _open_menu_preserve_game():
     global menu_open, screen_mode, paused, shop_open, can_resume
+    save_progress()
     paused = False
     shop_open = False
     can_resume = not game_over
@@ -2957,18 +3009,26 @@ def handle_pointer_down(px, py, button=1):
                 return
             if "nick_del" in ui_boxes and in_box(px, py, ui_boxes["nick_del"]):
                 progress_data["player_name"] = progress_data.get("player_name", "")[:-1]
+                save_progress()
                 return
             presets = ["ЛЕВ", "СЛОН", "ТИГР", "ПРО", "БОСС"]
             for i, pr_name in enumerate(presets):
                 kb = f"nick_pre_{i}"
                 if kb in ui_boxes and in_box(px, py, ui_boxes[kb]):
                     progress_data["player_name"] = pr_name
+                    if players:
+                        players[0]["name"] = pr_name
+                    save_progress()
                     return
             for k, box in ui_boxes.items():
                 if k.startswith("nick_ch_") and in_box(px, py, box):
                     cur_n = progress_data.get("player_name", "")
                     if len(cur_n) < 14:
-                        progress_data["player_name"] = cur_n + k[8:]
+                        new_n = cur_n + k[8:]
+                        progress_data["player_name"] = new_n
+                        if players and new_n.strip():
+                            players[0]["name"] = new_n.strip()
+                        save_progress()
                     return
             return
         elif screen_mode == "level_select":
@@ -6112,6 +6172,8 @@ def _kill_bird_hit(b, owner_p, bx, by, sc, is_duel):
     b.update(make_bird())
     if net_mode != "client":
         progress_data["total_birds"] += 1
+        if progress_data["total_birds"] % 5 == 0:
+            save_progress()
         record_score_progress()
     if not is_duel and boss is None and (boss_rush_mode or kills_since_boss >= 30):
         spawn_boss()
@@ -7256,13 +7318,17 @@ class ElephantSavannaApp(App):
     title = "Слон в саванне 2D — Оружие и Магазин"
 
     def build(self):
-        global last_tick
+        global last_tick, _running_app
+        _running_app = self
+        load_progress()
+        _sync_loaded_profile_to_player()
         last_tick = time.monotonic()
         gw = GameWidget()
         Clock.schedule_interval(gw.update, 1.0 / 33.0)
         return gw
 
     def on_pause(self):
+        save_progress()
         return True
 
     def on_resume(self):
@@ -7270,6 +7336,7 @@ class ElephantSavannaApp(App):
         last_tick = time.monotonic()
 
     def on_stop(self):
+        save_progress()
         lan_stop()
 
 
